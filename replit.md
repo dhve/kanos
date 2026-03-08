@@ -1,7 +1,7 @@
 # Kanos - AI Pricing Consultant
 
 ## Overview
-An AI-powered pricing optimization tool for small businesses. Users paste a product URL or name, optionally upload internal business data, and receive a comprehensive pricing recommendation report within minutes. Includes Shopify integration for direct price updates.
+An AI-powered pricing optimization tool for small businesses. Users paste a product URL or name, optionally upload internal business data, and receive a comprehensive pricing recommendation report within minutes. Includes Shopify integration for direct price updates and scheduled monitoring for continuous autonomous re-analysis.
 
 ## Architecture
 - **Frontend**: React + TypeScript with Vite, Tailwind CSS, shadcn/ui components
@@ -11,6 +11,7 @@ An AI-powered pricing optimization tool for small businesses. Users paste a prod
 - **Charts**: Recharts for profit simulation and competitor comparison
 - **File Upload**: Multer for handling multi-file uploads
 - **Shopify**: Direct integration with Shopify Admin REST API (2024-01) for real price updates
+- **Scheduler**: Background interval-based scheduler for recurring analyses
 
 ## Key Features
 - Minimal input: just a product URL or name
@@ -20,6 +21,7 @@ An AI-powered pricing optimization tool for small businesses. Users paste a prod
 - Profit simulation with optimal price calculation
 - Comprehensive one-page pricing report
 - Analysis history with previous reports
+- **Scheduled monitoring**: Set products to be re-analyzed daily, weekly, or monthly — acts as an autonomous agent that keeps pricing data fresh
 - **Shopify integration**: Connect your store, pick a product, and push the recommended price directly
 
 ## Project Structure
@@ -27,15 +29,17 @@ An AI-powered pricing optimization tool for small businesses. Users paste a prod
 client/src/
   pages/home.tsx              - Main single-page app
   components/
-    analysis-form.tsx         - Product input + file upload form
+    analysis-form.tsx         - Product input + file upload form with run-once vs monitor toggle
     analysis-progress.tsx     - Real-time analysis progress indicator
     analysis-report.tsx       - Full pricing report with charts + Shopify price push
     analysis-history.tsx      - Sidebar list of past analyses
-    shopify-connect.tsx       - Shopify store connection panel
+    schedule-list.tsx         - Active monitors list with pause/resume/delete
+    shopify-connect.tsx       - Shopify store connection panel (token-based)
 server/
   index.ts                   - Express server setup
-  routes.ts                  - API routes + AI analysis logic + Shopify endpoints
+  routes.ts                  - API routes + AI analysis logic + Shopify + schedule endpoints
   storage.ts                 - Database CRUD operations
+  scheduler.ts               - Background scheduler for recurring analyses
   openai.ts                  - OpenAI client setup
   shopify.ts                 - Shopify Admin API helpers (test connection, list products, update price)
   db.ts                      - Database connection
@@ -46,6 +50,7 @@ shared/
 
 ## Data Model
 - `analyses` table: stores product input, analysis results (competitors, demand signals, price simulation, customer persona, optimal price, recommendations), and status
+- `scheduled_analyses` table: stores scheduled monitoring jobs (product input, frequency, next run time, enabled/disabled, last analysis id)
 - `shopify_settings` table: stores Shopify store credentials (store name, access token, shop domain)
 
 ## API Endpoints
@@ -54,6 +59,10 @@ shared/
 - `POST /api/analyses` - Create new analysis (multipart form data)
 - `DELETE /api/analyses/:id` - Delete analysis
 - `GET /api/analyses/:id/stream` - SSE stream for analysis progress
+- `GET /api/schedules` - List all scheduled monitors
+- `POST /api/schedules` - Create a new scheduled monitor (productInput + frequency)
+- `PATCH /api/schedules/:id` - Toggle enabled/disabled
+- `DELETE /api/schedules/:id` - Delete a scheduled monitor
 - `GET /api/shopify/status` - Check if Shopify is connected
 - `POST /api/shopify/connect` - Connect Shopify store (store name + access token)
 - `DELETE /api/shopify/disconnect` - Disconnect Shopify store
@@ -68,12 +77,12 @@ shared/
 - SHOPIFY_API_SECRET: Shopify app API secret (for OAuth login flow)
 
 ## Shopify Integration
-- **OAuth flow** (preferred): User enters store name → clicks "Log in to Shopify" → redirects to Shopify OAuth → approves scopes → callback saves token. Requires SHOPIFY_API_KEY and SHOPIFY_API_SECRET.
-- **Manual token flow** (fallback): User enters store name + access token from a Shopify custom app. Always available.
-- OAuth callback URL: `https://{your-domain}/api/shopify/callback` — must be added to your Shopify app's allowed redirect URLs
+- **Token-based flow** (primary): User enters store name + Admin API access token from a Shopify custom app. Simple paste-and-connect.
+- **OAuth flow** (available if configured): User enters store name → clicks connect → redirects to Shopify OAuth. Requires SHOPIFY_API_KEY, SHOPIFY_API_SECRET, and correct App URL / redirect URL configuration in Shopify Dev Dashboard.
 - Required Shopify API scopes: `read_products`, `write_products`
 
 ## Notes
 - `apiRequest(method, url, data)` — note parameter order
 - Do NOT use `temperature` with gpt-5+ models
 - Schema changes require `npm run db:push`
+- The scheduler runs every 60 seconds checking for due scheduled analyses

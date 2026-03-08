@@ -1,6 +1,6 @@
-import { type Analysis, type InsertAnalysis, analyses, type ShopifySettings, type InsertShopifySettings, shopifySettings } from "@shared/schema";
+import { type Analysis, type InsertAnalysis, analyses, type ShopifySettings, type InsertShopifySettings, shopifySettings, type ScheduledAnalysis, type InsertScheduledAnalysis, scheduledAnalyses } from "@shared/schema";
 import { db } from "./db";
-import { eq, desc } from "drizzle-orm";
+import { eq, desc, lte, and } from "drizzle-orm";
 
 export interface IStorage {
   createAnalysis(data: InsertAnalysis): Promise<Analysis>;
@@ -11,6 +11,12 @@ export interface IStorage {
   getShopifySettings(): Promise<ShopifySettings | undefined>;
   saveShopifySettings(data: InsertShopifySettings): Promise<ShopifySettings>;
   deleteShopifySettings(): Promise<void>;
+  createSchedule(data: InsertScheduledAnalysis): Promise<ScheduledAnalysis>;
+  getSchedule(id: number): Promise<ScheduledAnalysis | undefined>;
+  getAllSchedules(): Promise<ScheduledAnalysis[]>;
+  updateSchedule(id: number, data: Partial<InsertScheduledAnalysis>): Promise<ScheduledAnalysis | undefined>;
+  deleteSchedule(id: number): Promise<void>;
+  getDueSchedules(): Promise<ScheduledAnalysis[]>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -50,6 +56,38 @@ export class DatabaseStorage implements IStorage {
 
   async deleteShopifySettings(): Promise<void> {
     await db.delete(shopifySettings);
+  }
+
+  async createSchedule(data: InsertScheduledAnalysis): Promise<ScheduledAnalysis> {
+    const [schedule] = await db.insert(scheduledAnalyses).values(data).returning();
+    return schedule;
+  }
+
+  async getSchedule(id: number): Promise<ScheduledAnalysis | undefined> {
+    const [schedule] = await db.select().from(scheduledAnalyses).where(eq(scheduledAnalyses.id, id));
+    return schedule;
+  }
+
+  async getAllSchedules(): Promise<ScheduledAnalysis[]> {
+    return db.select().from(scheduledAnalyses).orderBy(desc(scheduledAnalyses.createdAt));
+  }
+
+  async updateSchedule(id: number, data: Partial<InsertScheduledAnalysis>): Promise<ScheduledAnalysis | undefined> {
+    const [schedule] = await db.update(scheduledAnalyses).set(data).where(eq(scheduledAnalyses.id, id)).returning();
+    return schedule;
+  }
+
+  async deleteSchedule(id: number): Promise<void> {
+    await db.delete(scheduledAnalyses).where(eq(scheduledAnalyses.id, id));
+  }
+
+  async getDueSchedules(): Promise<ScheduledAnalysis[]> {
+    return db.select().from(scheduledAnalyses).where(
+      and(
+        eq(scheduledAnalyses.enabled, 1),
+        lte(scheduledAnalyses.nextRunAt, new Date())
+      )
+    );
   }
 }
 

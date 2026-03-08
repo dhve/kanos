@@ -6,6 +6,7 @@ import type { CompetitorData, CustomerPersona, DemandSignal, PriceSimulationPoin
 import multer from "multer";
 import { testShopifyConnection, listShopifyProducts, updateShopifyVariantPrice, isOAuthConfigured, buildOAuthUrl, generateNonce, exchangeCodeForToken } from "./shopify";
 import { z } from "zod";
+import { registerRunAnalysis, startScheduler, computeNextRun } from "./scheduler";
 
 const shopifyConnectSchema = z.object({
   storeName: z.string().min(1, "Store name is required"),
@@ -267,6 +268,78 @@ export async function registerRoutes(
       res.status(500).json({ message: "Failed to update price on Shopify" });
     }
   });
+
+  const scheduleSchema = z.object({
+    productInput: z.string().min(1),
+    frequency: z.enum(["daily", "weekly", "monthly"]),
+  });
+
+  app.get("/api/schedules", async (_req, res) => {
+    try {
+      const schedules = await storage.getAllSchedules();
+      res.json(schedules);
+    } catch (error) {
+      console.error("Error fetching schedules:", error);
+      res.status(500).json({ message: "Failed to fetch schedules" });
+    }
+  });
+
+  app.post("/api/schedules", async (req, res) => {
+    try {
+      const parsed = scheduleSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
+      }
+      const { productInput, frequency } = parsed.data;
+      const nextRunAt = computeNextRun(frequency);
+      const schedule = await storage.createSchedule({
+        productInput,
+        frequency,
+        enabled: 1,
+        nextRunAt,
+      });
+      res.json(schedule);
+    } catch (error) {
+      console.error("Error creating schedule:", error);
+      res.status(500).json({ message: "Failed to create schedule" });
+    }
+  });
+
+  const schedulePatchSchema = z.object({
+    enabled: z.boolean(),
+  });
+
+  app.patch("/api/schedules/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const parsed = schedulePatchSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: "Invalid input: enabled must be a boolean" });
+      }
+      const schedule = await storage.updateSchedule(id, {
+        enabled: parsed.data.enabled ? 1 : 0,
+      });
+      if (!schedule) return res.status(404).json({ message: "Schedule not found" });
+      res.json(schedule);
+    } catch (error) {
+      console.error("Error updating schedule:", error);
+      res.status(500).json({ message: "Failed to update schedule" });
+    }
+  });
+
+  app.delete("/api/schedules/:id", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      await storage.deleteSchedule(id);
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error deleting schedule:", error);
+      res.status(500).json({ message: "Failed to delete schedule" });
+    }
+  });
+
+  registerRunAnalysis(runAnalysis);
+  startScheduler();
 
   return httpServer;
 }

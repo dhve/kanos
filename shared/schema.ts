@@ -27,6 +27,17 @@ export const analyses = pgTable("analyses", {
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
+export const scheduledAnalyses = pgTable("scheduled_analyses", {
+  id: serial("id").primaryKey(),
+  productInput: text("product_input").notNull(),
+  frequency: text("frequency").notNull().$type<"daily" | "weekly" | "monthly">(),
+  enabled: integer("enabled").default(1).notNull(),
+  nextRunAt: timestamp("next_run_at").notNull(),
+  lastRunAt: timestamp("last_run_at"),
+  lastAnalysisId: integer("last_analysis_id"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
 export const shopifySettings = pgTable("shopify_settings", {
   id: serial("id").primaryKey(),
   storeName: text("store_name").notNull(),
@@ -45,10 +56,17 @@ export const insertShopifySettingsSchema = createInsertSchema(shopifySettings).o
   createdAt: true,
 });
 
+export const insertScheduledAnalysisSchema = createInsertSchema(scheduledAnalyses).omit({
+  id: true,
+  createdAt: true,
+});
+
 export type InsertAnalysis = z.infer<typeof insertAnalysisSchema>;
 export type Analysis = typeof analyses.$inferSelect;
 export type ShopifySettings = typeof shopifySettings.$inferSelect;
 export type InsertShopifySettings = z.infer<typeof insertShopifySettingsSchema>;
+export type ScheduledAnalysis = typeof scheduledAnalyses.$inferSelect;
+export type InsertScheduledAnalysis = z.infer<typeof insertScheduledAnalysisSchema>;
 
 export interface CompetitorData {
   name: string;
