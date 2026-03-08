@@ -10,26 +10,22 @@ import { SiShopify } from "react-icons/si";
 
 const STEPS = [
   {
-    label: "Open your Shopify store admin",
+    label: "Enter your store name — we'll link you straight there",
     detail: (store: string) => (
       <p className="text-[11px] text-muted-foreground leading-snug">
-        Go to{" "}
-        <span className="font-semibold text-foreground">
-          {store ? `${store}.myshopify.com/admin` : "your-store.myshopify.com/admin"}
-        </span>
-        {" "}→ <span className="font-semibold text-foreground">Settings</span>{" "}
-        → click <span className="font-semibold text-foreground">Apps</span>{" "}
-        (not "Sales channels")
+        {store
+          ? <>The link below goes directly to your store's app development page at <span className="font-semibold text-foreground">{store}.myshopify.com</span>. Click it.</>
+          : <>Enter your store name above, then click the link to go directly to the right page.</>}
       </p>
     ),
   },
   {
-    label: 'Click "Develop apps", then "Create an app"',
+    label: 'Click "Create an app" and name it "Kanos"',
     detail: () => (
       <p className="text-[11px] text-muted-foreground leading-snug">
-        On the Apps page, scroll to the bottom and click{" "}
-        <span className="font-semibold text-foreground">Develop apps</span>.
-        Then click <span className="font-semibold text-foreground">Create an app</span> and name it anything (e.g. "Kanos").
+        You should see a button that says{" "}
+        <span className="font-semibold text-foreground">Create an app</span>.
+        Click it and give it any name (e.g. "Kanos"). Then click <span className="font-semibold text-foreground">Create app</span>.
       </p>
     ),
   },
@@ -204,12 +200,12 @@ export function ShopifyConnect() {
                         />
                         <p className="text-[10px] text-muted-foreground">Enter your store name first — we'll build the link for you.</p>
                         <a
-                          href={cleanStore ? `https://${cleanStore}.myshopify.com/admin/settings/apps` : "https://shopify.com/admin/settings/apps"}
+                          href={cleanStore ? `https://${cleanStore}.myshopify.com/admin/settings/apps/development` : "#"}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1 text-[11px] text-primary font-medium hover:underline"
+                          className={`inline-flex items-center gap-1 text-[11px] text-primary font-medium hover:underline ${!cleanStore ? "pointer-events-none opacity-40" : ""}`}
                         >
-                          Open my store settings <ExternalLink className="w-3 h-3" />
+                          Take me there <ExternalLink className="w-3 h-3" />
                         </a>
                       </div>
                     )}
