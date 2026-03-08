@@ -10,6 +10,7 @@ import { storage } from "./storage";
 import type { User } from "@shared/schema";
 
 const app = express();
+app.set("trust proxy", 1);
 const httpServer = createServer(app);
 
 declare module "http" {
@@ -84,18 +85,13 @@ passport.deserializeUser(async (id: number, done) => {
 });
 
 if (process.env.GOOGLE_OAUTH_CLIENT_ID && process.env.GOOGLE_OAUTH_CLIENT_SECRET) {
-  const callbackURL = process.env.REPLIT_DEV_DOMAIN
-    ? `https://${process.env.REPLIT_DEV_DOMAIN}/api/auth/google/callback`
-    : process.env.REPLIT_DOMAINS
-      ? `https://${process.env.REPLIT_DOMAINS.split(",")[0]}/api/auth/google/callback`
-      : "http://localhost:5000/api/auth/google/callback";
-
   passport.use(
     new GoogleStrategy(
       {
         clientID: process.env.GOOGLE_OAUTH_CLIENT_ID,
         clientSecret: process.env.GOOGLE_OAUTH_CLIENT_SECRET,
-        callbackURL,
+        callbackURL: "/api/auth/google/callback",
+        proxy: true,
       },
       async (_accessToken, _refreshToken, profile, done) => {
         try {
