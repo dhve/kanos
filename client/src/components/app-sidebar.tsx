@@ -12,7 +12,7 @@ import { AnalysisHistory } from "@/components/analysis-history";
 import { ScheduleList } from "@/components/schedule-list";
 import { ShopifyConnect } from "@/components/shopify-connect";
 import type { Analysis } from "@shared/schema";
-import { TrendingUp } from "lucide-react";
+import logoPath from "@assets/Blue_Minimalist_Video_Game_Developer_Studio_Logo_1773006167250.png";
 
 interface AppSidebarProps {
   onAnalysisCreated: (id: number) => void;
@@ -25,14 +25,8 @@ export function AppSidebar({ onAnalysisCreated, analyses, activeId, onSelect }: 
   return (
     <Sidebar variant="sidebar" collapsible="icon">
       <SidebarHeader className="px-4 py-3 border-b">
-        <div className="flex items-center gap-2.5">
-          <div className="w-7 h-7 rounded-lg bg-primary flex items-center justify-center shrink-0">
-            <TrendingUp className="w-3.5 h-3.5 text-primary-foreground" />
-          </div>
-          <div className="group-data-[collapsible=icon]:hidden">
-            <p className="text-sm font-bold tracking-tight leading-none" data-testid="text-app-title">Kanos</p>
-            <p className="text-[10px] text-muted-foreground leading-none mt-0.5">AI Pricing Consultant</p>
-          </div>
+        <div className="flex items-center">
+          <img src={logoPath} alt="kanos.ai" className="h-8 group-data-[collapsible=icon]:hidden" data-testid="img-app-logo" />
         </div>
       </SidebarHeader>
 
