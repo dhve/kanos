@@ -145,7 +145,7 @@ export async function registerRoutes(
     const redirectUri = `${protocol}://${host}/api/shopify/callback`;
 
     const authUrl = buildOAuthUrl(shopDomain, redirectUri, nonce);
-    res.redirect(authUrl);
+    res.json({ authUrl });
   });
 
   app.get("/api/shopify/callback", async (req, res) => {
@@ -179,10 +179,10 @@ export async function registerRoutes(
         shopDomain,
       });
 
-      res.redirect("/?shopify_connected=true");
+      res.send(`<!DOCTYPE html><html><head><title>Connected!</title></head><body style="font-family:system-ui;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f9fafb"><div style="text-align:center"><h2 style="color:#16a34a">Shopify Connected!</h2><p style="color:#6b7280">You can close this tab now.</p><script>setTimeout(()=>window.close(),1500)</script></div></body></html>`);
     } catch (error) {
       console.error("Shopify OAuth callback error:", error);
-      res.redirect("/?shopify_error=callback_failed");
+      res.send(`<!DOCTYPE html><html><head><title>Error</title></head><body style="font-family:system-ui;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;background:#f9fafb"><div style="text-align:center"><h2 style="color:#dc2626">Connection Failed</h2><p style="color:#6b7280">Please close this tab and try again.</p></div></body></html>`);
     }
   });
 

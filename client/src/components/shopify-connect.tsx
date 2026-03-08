@@ -31,17 +31,6 @@ export function ShopifyConnect() {
       toast({ title: "Shopify connected!", description: "Your store is linked. You can now push prices directly." });
       window.history.replaceState({}, "", "/");
     }
-    const error = params.get("shopify_error");
-    if (error) {
-      const messages: Record<string, string> = {
-        missing_params: "Shopify didn't return the expected data. Please try again.",
-        invalid_state: "Session expired. Please try again.",
-        token_failed: "Couldn't complete the connection. Please try again.",
-        callback_failed: "Something went wrong. Please try again.",
-      };
-      toast({ title: "Connection failed", description: messages[error] || "Please try again.", variant: "destructive" });
-      window.history.replaceState({}, "", "/");
-    }
   }, []);
 
   const manualConnectMutation = useMutation({
@@ -71,14 +60,42 @@ export function ShopifyConnect() {
     },
   });
 
-  const handleConnect = () => {
+  const [connecting, setConnecting] = useState(false);
+
+  const handleConnect = async () => {
     const clean = storeName.trim().replace(/\.myshopify\.com$/, "").replace(/^https?:\/\//, "");
     if (!clean) {
       toast({ title: "Enter your store name", variant: "destructive" });
       return;
     }
     if (status?.oauthAvailable) {
-      window.location.href = `/api/shopify/auth?shop=${encodeURIComponent(clean)}`;
+      setConnecting(true);
+      try {
+        const res = await fetch(`/api/shopify/auth?shop=${encodeURIComponent(clean)}`);
+        const data = await res.json();
+        if (data.authUrl) {
+          window.open(data.authUrl, "_blank", "noopener,noreferrer");
+          toast({ title: "Shopify login opened", description: "Complete the login in the new tab. This page will update automatically." });
+          const interval = setInterval(async () => {
+            const statusRes = await fetch("/api/shopify/status");
+            const statusData = await statusRes.json();
+            if (statusData.connected) {
+              clearInterval(interval);
+              setConnecting(false);
+              setShowForm(false);
+              queryClient.invalidateQueries({ queryKey: ["/api/shopify/status"] });
+              toast({ title: "Shopify connected!", description: "Your store is linked. You can now push prices directly." });
+            }
+          }, 2000);
+          setTimeout(() => { clearInterval(interval); setConnecting(false); }, 5 * 60 * 1000);
+        } else {
+          toast({ title: "Error", description: data.message || "Could not start Shopify login", variant: "destructive" });
+          setConnecting(false);
+        }
+      } catch {
+        toast({ title: "Error", description: "Could not connect to server", variant: "destructive" });
+        setConnecting(false);
+      }
     } else {
       setShowManual(true);
     }
@@ -141,12 +158,15 @@ export function ShopifyConnect() {
           {!showManual ? (
             <Button
               className="w-full bg-[#96BF48] hover:bg-[#7ea33d] text-white font-semibold"
-              disabled={!storeName.trim()}
+              disabled={!storeName.trim() || connecting}
               onClick={handleConnect}
               data-testid="button-shopify-oauth"
             >
-              <LogIn className="w-4 h-4 mr-2" />
-              {status?.oauthAvailable ? "Connect to Shopify" : "Connect to Shopify"}
+              {connecting ? (
+                <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Waiting for Shopify…</>
+              ) : (
+                <><LogIn className="w-4 h-4 mr-2" />Connect to Shopify</>
+              )}
             </Button>
           ) : (
             <div className="space-y-2 pt-1 border-t">
