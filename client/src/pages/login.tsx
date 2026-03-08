@@ -1,5 +1,5 @@
 import { Button } from "@/components/ui/button";
-import logoPath from "@assets/Blue_Minimalist_Video_Game_Developer_Studio_Logo_1773006167250.png";
+import logoPath from "@assets/Blue_Minimalist_Video_Game_Developer_Studio_Logo_1773007543883.png";
 
 export default function Login() {
   return (
