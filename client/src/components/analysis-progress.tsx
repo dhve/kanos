@@ -9,10 +9,10 @@ interface AnalysisProgressProps {
 }
 
 const stages = [
-  { key: "pending", label: "Initializing", icon: Loader2, progress: 5 },
-  { key: "extracting_data", label: "Extracting internal data", icon: Database, progress: 20 },
-  { key: "discovering_competitors", label: "Discovering competitors", icon: Search, progress: 40 },
-  { key: "analyzing_market", label: "Analyzing market & pricing", icon: TrendingUp, progress: 65 },
+  { key: "pending", label: "Initializing analysis", icon: Loader2, progress: 5 },
+  { key: "extracting_data", label: "Reading your business data", icon: Database, progress: 20 },
+  { key: "discovering_competitors", label: "Finding competitors & prices", icon: Search, progress: 45 },
+  { key: "analyzing_market", label: "Analyzing market & demand signals", icon: TrendingUp, progress: 72 },
   { key: "completed", label: "Report ready", icon: CheckCircle2, progress: 100 },
   { key: "failed", label: "Analysis failed", icon: Loader2, progress: 0 },
 ];
@@ -46,55 +46,69 @@ export function AnalysisProgress({ analysisId, onComplete }: AnalysisProgressPro
   }, [analysisId, onComplete]);
 
   const currentStageIndex = stages.findIndex((s) => s.key === currentStatus);
+  const visibleStages = stages.slice(0, -1);
 
   return (
-    <Card>
+    <Card className="border-primary/20">
       <CardContent className="py-12 px-8">
-        <div className="max-w-lg mx-auto">
-          <div className="text-center mb-10">
-            <div className="w-16 h-16 rounded-full bg-primary/10 flex items-center justify-center mx-auto mb-4">
-              <BarChart3 className="w-8 h-8 text-primary animate-pulse" />
+        <div className="max-w-md mx-auto">
+          <div className="text-center mb-8">
+            <div className="w-14 h-14 rounded-2xl bg-primary/10 flex items-center justify-center mx-auto mb-4">
+              <BarChart3 className="w-7 h-7 text-primary animate-pulse" />
             </div>
-            <h3 className="text-xl font-semibold mb-1" data-testid="text-progress-title">
-              AI is analyzing your product
+            <h3 className="text-xl font-bold mb-1" data-testid="text-progress-title">
+              Building your pricing report
             </h3>
             <p className="text-sm text-muted-foreground">
-              This usually takes about a minute
+              Usually takes 30–60 seconds
             </p>
           </div>
 
-          <Progress value={progress} className="h-2 mb-8" data-testid="progress-bar" />
+          <Progress value={progress} className="h-1.5 mb-8 rounded-full" data-testid="progress-bar" />
 
-          <div className="space-y-3">
-            {stages.slice(0, -1).map((stage, i) => {
+          <div className="space-y-1">
+            {visibleStages.map((stage, i) => {
               const isActive = stage.key === currentStatus;
               const isDone = i < currentStageIndex && currentStatus !== "failed";
+              const isPending = !isActive && !isDone;
               const Icon = stage.icon;
-
-              if (stage.key === "extracting_data" && currentStageIndex > 1) {
-                return null;
-              }
 
               return (
                 <div
                   key={stage.key}
-                  className={`flex items-center gap-3 px-4 py-2.5 rounded-md transition-all ${
+                  className={`flex items-center gap-3 px-4 py-3 rounded-xl transition-all duration-300 ${
                     isActive
-                      ? "bg-primary/5 text-foreground"
+                      ? "bg-primary/8 border border-primary/15"
                       : isDone
-                      ? "text-muted-foreground"
-                      : "text-muted-foreground/50"
+                      ? "opacity-50"
+                      : "opacity-30"
                   }`}
                   data-testid={`progress-stage-${stage.key}`}
                 >
-                  {isDone ? (
-                    <CheckCircle2 className="w-4 h-4 text-chart-2 shrink-0" />
-                  ) : isActive ? (
-                    <Icon className="w-4 h-4 text-primary animate-spin shrink-0" />
-                  ) : (
-                    <div className="w-4 h-4 rounded-full border border-current shrink-0" />
+                  <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
+                    isDone
+                      ? "bg-chart-2/15"
+                      : isActive
+                      ? "bg-primary/15"
+                      : "bg-muted"
+                  }`}>
+                    {isDone ? (
+                      <CheckCircle2 className="w-3.5 h-3.5 text-chart-2" />
+                    ) : isActive ? (
+                      <Icon className="w-3.5 h-3.5 text-primary animate-spin" />
+                    ) : (
+                      <div className="w-2 h-2 rounded-full bg-muted-foreground/40" />
+                    )}
+                  </div>
+                  <span className={`text-sm ${isActive ? "font-semibold text-foreground" : isDone ? "text-foreground" : "text-muted-foreground"}`}>
+                    {stage.label}
+                  </span>
+                  {isDone && (
+                    <span className="ml-auto text-[10px] font-medium text-chart-2 uppercase tracking-wide">Done</span>
                   )}
-                  <span className="text-sm">{stage.label}</span>
+                  {isActive && (
+                    <span className="ml-auto text-[10px] font-medium text-primary uppercase tracking-wide">Running…</span>
+                  )}
                 </div>
               );
             })}
