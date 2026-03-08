@@ -5,14 +5,14 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Link2, Unlink, Loader2, ExternalLink, LogIn, ChevronDown } from "lucide-react";
+import { Unlink, Loader2, ExternalLink, LogIn, Link2 } from "lucide-react";
 import { SiShopify } from "react-icons/si";
 
 export function ShopifyConnect() {
   const [storeName, setStoreName] = useState("");
-  const [accessToken, setAccessToken] = useState("");
   const [showForm, setShowForm] = useState(false);
-  const [showManualEntry, setShowManualEntry] = useState(false);
+  const [accessToken, setAccessToken] = useState("");
+  const [showManual, setShowManual] = useState(false);
   const { toast } = useToast();
 
   const { data: status, isLoading } = useQuery<{
@@ -28,23 +28,23 @@ export function ShopifyConnect() {
     const params = new URLSearchParams(window.location.search);
     if (params.get("shopify_connected") === "true") {
       queryClient.invalidateQueries({ queryKey: ["/api/shopify/status"] });
-      toast({ title: "Shopify connected", description: "Your store is now linked to PriceWise AI." });
+      toast({ title: "Shopify connected!", description: "Your store is linked. You can now push prices directly." });
       window.history.replaceState({}, "", "/");
     }
     const error = params.get("shopify_error");
     if (error) {
       const messages: Record<string, string> = {
-        missing_params: "Shopify didn't return the required data. Try again.",
-        invalid_state: "Session expired. Please try connecting again.",
-        token_failed: "Could not get access from Shopify. Check your app settings.",
-        callback_failed: "Something went wrong during connection. Please try again.",
+        missing_params: "Shopify didn't return the expected data. Please try again.",
+        invalid_state: "Session expired. Please try again.",
+        token_failed: "Couldn't complete the connection. Please try again.",
+        callback_failed: "Something went wrong. Please try again.",
       };
-      toast({ title: "Shopify connection failed", description: messages[error] || "Unknown error", variant: "destructive" });
+      toast({ title: "Connection failed", description: messages[error] || "Please try again.", variant: "destructive" });
       window.history.replaceState({}, "", "/");
     }
   }, []);
 
-  const connectMutation = useMutation({
+  const manualConnectMutation = useMutation({
     mutationFn: async () => {
       const res = await apiRequest("POST", "/api/shopify/connect", { storeName, accessToken });
       return res.json();
@@ -54,7 +54,7 @@ export function ShopifyConnect() {
       setShowForm(false);
       setStoreName("");
       setAccessToken("");
-      toast({ title: "Shopify connected", description: "Your store is now linked to PriceWise AI." });
+      toast({ title: "Shopify connected!", description: "Your store is linked." });
     },
     onError: (err: any) => {
       toast({ title: "Connection failed", description: err.message, variant: "destructive" });
@@ -71,13 +71,17 @@ export function ShopifyConnect() {
     },
   });
 
-  const handleOAuthConnect = () => {
-    if (!storeName.trim()) {
-      toast({ title: "Store name required", description: "Enter your Shopify store name first", variant: "destructive" });
+  const handleConnect = () => {
+    const clean = storeName.trim().replace(/\.myshopify\.com$/, "").replace(/^https?:\/\//, "");
+    if (!clean) {
+      toast({ title: "Enter your store name", variant: "destructive" });
       return;
     }
-    const cleanName = storeName.trim().replace(/\.myshopify\.com$/, "").replace(/^https?:\/\//, "");
-    window.location.href = `/api/shopify/auth?shop=${encodeURIComponent(cleanName)}`;
+    if (status?.oauthAvailable) {
+      window.location.href = `/api/shopify/auth?shop=${encodeURIComponent(clean)}`;
+    } else {
+      setShowManual(true);
+    }
   };
 
   if (isLoading) return null;
@@ -112,155 +116,107 @@ export function ShopifyConnect() {
   }
 
   if (showForm) {
-    const oauthAvailable = status?.oauthAvailable;
-
     return (
       <Card>
         <CardContent className="py-4 px-4 space-y-3">
           <div className="flex items-center gap-2 mb-1">
             <SiShopify className="w-4 h-4 text-[#96BF48]" />
-            <p className="text-sm font-semibold">Connect Shopify</p>
+            <p className="text-sm font-semibold">Connect your Shopify store</p>
           </div>
 
           <div>
-            <label className="text-xs text-muted-foreground mb-1 block">Your Shopify store name</label>
             <Input
-              placeholder="my-store"
+              placeholder="your-store-name"
               value={storeName}
               onChange={(e) => setStoreName(e.target.value)}
               className="text-sm"
               data-testid="input-shopify-store"
+              onKeyDown={(e) => { if (e.key === "Enter" && storeName.trim()) handleConnect(); }}
             />
-            <p className="text-[10px] text-muted-foreground mt-1">Just the name — e.g. "my-shop" (not the full URL)</p>
+            <p className="text-[10px] text-muted-foreground mt-1">
+              Your store name from <span className="font-medium">your-store.myshopify.com</span>
+            </p>
           </div>
 
-          {oauthAvailable ? (
-            <>
-              <Button
-                className="w-full bg-[#96BF48] hover:bg-[#7ea33d] text-white"
-                size="sm"
-                disabled={!storeName.trim()}
-                onClick={handleOAuthConnect}
-                data-testid="button-shopify-oauth"
-              >
-                <LogIn className="w-3.5 h-3.5 mr-1.5" />
-                Log in to Shopify
-              </Button>
-              <p className="text-[10px] text-muted-foreground text-center">
-                You'll be redirected to Shopify to approve access, then sent right back here.
-              </p>
-
-              <button
-                type="button"
-                className="flex items-center gap-1 text-[10px] text-muted-foreground hover:text-foreground transition-colors mx-auto"
-                onClick={() => setShowManualEntry(!showManualEntry)}
-                data-testid="button-toggle-manual"
-              >
-                <ChevronDown className={`w-3 h-3 transition-transform ${showManualEntry ? "rotate-180" : ""}`} />
-                Or connect with an access token
-              </button>
-
-              {showManualEntry && (
-                <div className="space-y-3 pt-1 border-t">
-                  <div>
-                    <label className="text-xs text-muted-foreground mb-1 block">Admin API access token</label>
-                    <Input
-                      type="password"
-                      placeholder="shpat_..."
-                      value={accessToken}
-                      onChange={(e) => setAccessToken(e.target.value)}
-                      className="text-sm font-mono"
-                      data-testid="input-shopify-token"
-                    />
-                    <a
-                      href="https://help.shopify.com/en/manual/apps/app-types/custom-apps"
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="inline-flex items-center gap-1 text-[10px] text-primary mt-1 hover:underline"
-                    >
-                      How to create a custom app token
-                      <ExternalLink className="w-2.5 h-2.5" />
-                    </a>
-                  </div>
-                  <Button
-                    className="w-full"
-                    size="sm"
-                    variant="outline"
-                    disabled={!storeName.trim() || !accessToken.trim() || connectMutation.isPending}
-                    onClick={() => connectMutation.mutate()}
-                    data-testid="button-shopify-connect"
-                  >
-                    {connectMutation.isPending ? (
-                      <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />Connecting…</>
-                    ) : (
-                      <><Link2 className="w-3.5 h-3.5 mr-1.5" />Connect with token</>
-                    )}
-                  </Button>
-                </div>
-              )}
-            </>
+          {!showManual ? (
+            <Button
+              className="w-full bg-[#96BF48] hover:bg-[#7ea33d] text-white font-semibold"
+              disabled={!storeName.trim()}
+              onClick={handleConnect}
+              data-testid="button-shopify-oauth"
+            >
+              <LogIn className="w-4 h-4 mr-2" />
+              {status?.oauthAvailable ? "Connect to Shopify" : "Connect to Shopify"}
+            </Button>
           ) : (
-            <>
-              <div>
-                <label className="text-xs text-muted-foreground mb-1 block">Admin API access token</label>
-                <Input
-                  type="password"
-                  placeholder="shpat_..."
-                  value={accessToken}
-                  onChange={(e) => setAccessToken(e.target.value)}
-                  className="text-sm font-mono"
-                  data-testid="input-shopify-token"
-                />
-                <a
-                  href="https://help.shopify.com/en/manual/apps/app-types/custom-apps"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 text-[10px] text-primary mt-1 hover:underline"
-                >
-                  How to create a custom app token
-                  <ExternalLink className="w-2.5 h-2.5" />
-                </a>
-              </div>
+            <div className="space-y-2 pt-1 border-t">
+              <p className="text-xs text-muted-foreground">
+                Paste the Admin API access token from your Shopify custom app:
+              </p>
+              <Input
+                type="password"
+                placeholder="shpat_..."
+                value={accessToken}
+                onChange={(e) => setAccessToken(e.target.value)}
+                className="text-sm font-mono"
+                data-testid="input-shopify-token"
+              />
+              <a
+                href="https://help.shopify.com/en/manual/apps/app-types/custom-apps"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-1 text-[10px] text-primary hover:underline"
+              >
+                How to get this token
+                <ExternalLink className="w-2.5 h-2.5" />
+              </a>
               <Button
-                className="w-full"
-                size="sm"
-                disabled={!storeName.trim() || !accessToken.trim() || connectMutation.isPending}
-                onClick={() => connectMutation.mutate()}
+                className="w-full bg-[#96BF48] hover:bg-[#7ea33d] text-white font-semibold"
+                disabled={!storeName.trim() || !accessToken.trim() || manualConnectMutation.isPending}
+                onClick={() => manualConnectMutation.mutate()}
                 data-testid="button-shopify-connect"
               >
-                {connectMutation.isPending ? (
-                  <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />Connecting…</>
+                {manualConnectMutation.isPending ? (
+                  <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Connecting…</>
                 ) : (
-                  <><Link2 className="w-3.5 h-3.5 mr-1.5" />Connect</>
+                  <><Link2 className="w-4 h-4 mr-2" />Connect</>
                 )}
               </Button>
-            </>
+            </div>
           )}
 
-          <Button
-            variant="ghost"
-            size="sm"
-            className="w-full text-xs text-muted-foreground"
-            onClick={() => { setShowForm(false); setShowManualEntry(false); }}
+          {status?.oauthAvailable && (
+            <p className="text-[10px] text-center text-muted-foreground">
+              You'll log in on Shopify and be right back. Takes 10 seconds.
+            </p>
+          )}
+
+          <button
+            type="button"
+            className="text-xs text-muted-foreground hover:text-foreground transition-colors w-full text-center"
+            onClick={() => { setShowForm(false); setShowManual(false); }}
             data-testid="button-shopify-cancel"
           >
             Cancel
-          </Button>
+          </button>
         </CardContent>
       </Card>
     );
   }
 
   return (
-    <Card className="border-dashed hover:border-[#96BF48]/40 transition-colors cursor-pointer" onClick={() => setShowForm(true)}>
+    <Card
+      className="border-dashed hover:border-[#96BF48]/40 transition-colors cursor-pointer group"
+      onClick={() => setShowForm(true)}
+    >
       <CardContent className="py-3 px-4">
         <div className="flex items-center gap-2.5" data-testid="button-shopify-start-connect">
-          <div className="w-8 h-8 rounded-lg bg-[#96BF48]/10 flex items-center justify-center shrink-0">
+          <div className="w-8 h-8 rounded-lg bg-[#96BF48]/10 flex items-center justify-center shrink-0 group-hover:bg-[#96BF48]/20 transition-colors">
             <SiShopify className="w-4 h-4 text-[#96BF48]" />
           </div>
           <div>
             <p className="text-sm font-semibold">Link your Shopify store</p>
-            <p className="text-[10px] text-muted-foreground">Auto-update prices from recommendations</p>
+            <p className="text-[10px] text-muted-foreground">Push prices directly from recommendations</p>
           </div>
         </div>
       </CardContent>
