@@ -105,6 +105,33 @@ export async function registerRoutes(
     }
   });
 
+  app.post("/api/analyses/:id/retry", async (req, res) => {
+    try {
+      const id = parseInt(req.params.id);
+      const analysis = await storage.getAnalysis(id);
+      if (!analysis) return res.status(404).json({ message: "Analysis not found" });
+      if (analysis.status !== "failed") return res.status(400).json({ message: "Only failed analyses can be retried" });
+
+      await storage.updateAnalysis(id, { status: "analyzing" });
+      const updated = await storage.getAnalysis(id);
+      res.json(updated);
+
+      const storedPrice = analysis.currentPrice != null ? Number(analysis.currentPrice) : null;
+      runAnalysis(id, analysis.productInput, [], {
+        businessType: (analysis.businessType as "online" | "in_person") || "online",
+        businessLocation: analysis.businessLocation || null,
+        userCurrentPrice: storedPrice,
+        isNewProduct: storedPrice === null,
+      }).catch(err => {
+        console.error("Retry analysis failed:", err);
+        storage.updateAnalysis(id, { status: "failed" });
+      });
+    } catch (error) {
+      console.error("Error retrying analysis:", error);
+      res.status(500).json({ message: "Failed to retry analysis" });
+    }
+  });
+
   app.get("/api/analyses/:id/stream", async (req, res) => {
     const id = parseInt(req.params.id);
     res.setHeader("Content-Type", "text/event-stream");

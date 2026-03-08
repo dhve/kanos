@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { AnalysisReport } from "@/components/analysis-report";
 import { AnalysisProgress } from "@/components/analysis-progress";
 import { AppSidebar } from "@/components/app-sidebar";
@@ -8,6 +8,7 @@ import type { Analysis } from "@shared/schema";
 import { AlertTriangle, ArrowRight, BarChart3, Globe, Lightbulb, MapPin, RefreshCw, TrendingUp, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { apiRequest, queryClient } from "@/lib/queryClient";
 
 export default function Home() {
   const [activeAnalysisId, setActiveAnalysisId] = useState<number | null>(null);
@@ -33,6 +34,14 @@ export default function Home() {
     setActiveAnalysisId(id);
     setIsAnalyzing(false);
   };
+
+  const retryMutation = useMutation({
+    mutationFn: (id: number) => apiRequest("POST", `/api/analyses/${id}/retry`),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/analyses"] });
+      setIsAnalyzing(true);
+    },
+  });
 
   return (
     <div className="flex h-screen w-full overflow-hidden">
@@ -78,7 +87,12 @@ export default function Home() {
               <AnalysisReport analysis={activeAnalysis} />
             </div>
           ) : activeAnalysis && activeAnalysis.status === "failed" ? (
-            <FailedState onReset={() => setActiveAnalysisId(null)} />
+            <FailedState
+              analysis={activeAnalysis}
+              onRetry={() => retryMutation.mutate(activeAnalysis.id)}
+              isRetrying={retryMutation.isPending}
+              onReset={() => setActiveAnalysisId(null)}
+            />
           ) : (
             <EmptyState />
           )}
@@ -88,7 +102,12 @@ export default function Home() {
   );
 }
 
-function FailedState({ onReset }: { onReset: () => void }) {
+function FailedState({ analysis, onRetry, isRetrying, onReset }: {
+  analysis: Analysis;
+  onRetry: () => void;
+  isRetrying: boolean;
+  onReset: () => void;
+}) {
   return (
     <div className="flex items-center justify-center min-h-full p-6">
       <div className="text-center max-w-sm">
@@ -96,13 +115,21 @@ function FailedState({ onReset }: { onReset: () => void }) {
           <AlertTriangle className="w-6 h-6 text-destructive" />
         </div>
         <h3 className="text-base font-bold mb-1.5">Analysis failed</h3>
-        <p className="text-sm text-muted-foreground leading-relaxed mb-5">
-          Something went wrong during research. Try again with a clearer product name or different URL.
+        <p className="text-sm text-muted-foreground leading-relaxed mb-1">
+          Something went wrong while analyzing <span className="font-medium text-foreground">{analysis.productInput}</span>.
         </p>
-        <Button variant="outline" size="sm" onClick={onReset} className="gap-2">
-          <RefreshCw className="w-3.5 h-3.5" />
-          Start over
-        </Button>
+        <p className="text-sm text-muted-foreground leading-relaxed mb-5">
+          You can retry using the same inputs, or start over with a new product.
+        </p>
+        <div className="flex items-center justify-center gap-2">
+          <Button size="sm" onClick={onRetry} disabled={isRetrying} className="gap-2" data-testid="button-retry-analysis">
+            <RefreshCw className={`w-3.5 h-3.5 ${isRetrying ? "animate-spin" : ""}`} />
+            {isRetrying ? "Retrying…" : "Retry analysis"}
+          </Button>
+          <Button variant="ghost" size="sm" onClick={onReset} data-testid="button-start-over">
+            Start over
+          </Button>
+        </div>
       </div>
     </div>
   );
