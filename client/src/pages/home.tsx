@@ -38,14 +38,9 @@ export default function Home() {
       <header className="border-b bg-card sticky top-0 z-50">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="flex items-center justify-between gap-4 h-14">
-            <div className="flex items-center gap-2.5">
-              <div className="flex items-center justify-center w-8 h-8 rounded-lg bg-primary">
-                <TrendingUp className="w-4 h-4 text-primary-foreground" />
-              </div>
-              <div className="flex items-baseline gap-2">
-                <span className="text-base font-bold tracking-tight" data-testid="text-app-title">Kanos</span>
-                <span className="text-xs text-muted-foreground hidden sm:inline">AI Pricing Consultant</span>
-              </div>
+            <div className="flex items-baseline gap-2">
+              <span className="text-base font-bold tracking-tight" data-testid="text-app-title">Kanos</span>
+              <span className="text-xs text-muted-foreground hidden sm:inline">AI Pricing Consultant</span>
             </div>
             <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground bg-muted px-3 py-1.5 rounded-full">
               <span className="w-1.5 h-1.5 rounded-full bg-chart-2 inline-block" />
