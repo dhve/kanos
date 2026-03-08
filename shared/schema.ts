@@ -1,18 +1,59 @@
 import { sql } from "drizzle-orm";
-import { pgTable, text, varchar } from "drizzle-orm/pg-core";
+import { pgTable, text, varchar, serial, integer, timestamp, jsonb, real } from "drizzle-orm/pg-core";
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
-export const users = pgTable("users", {
-  id: varchar("id").primaryKey().default(sql`gen_random_uuid()`),
-  username: text("username").notNull().unique(),
-  password: text("password").notNull(),
+export const analyses = pgTable("analyses", {
+  id: serial("id").primaryKey(),
+  productInput: text("product_input").notNull(),
+  productName: text("product_name"),
+  productCategory: text("product_category"),
+  status: text("status").notNull().default("pending"),
+  currentPrice: real("current_price"),
+  optimalPrice: real("optimal_price"),
+  marketAverage: real("market_average"),
+  revenueImpact: text("revenue_impact"),
+  profitImpact: text("profit_impact"),
+  marketPosition: text("market_position"),
+  summary: text("summary"),
+  keyInsight: text("key_insight"),
+  recommendedAction: text("recommended_action"),
+  competitors: jsonb("competitors").$type<CompetitorData[]>(),
+  demandSignals: jsonb("demand_signals").$type<DemandSignal>(),
+  priceSimulation: jsonb("price_simulation").$type<PriceSimulationPoint[]>(),
+  internalDataSummary: text("internal_data_summary"),
+  hasInternalData: integer("has_internal_data").default(0),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
-export const insertUserSchema = createInsertSchema(users).pick({
-  username: true,
-  password: true,
+export const insertAnalysisSchema = createInsertSchema(analyses).omit({
+  id: true,
+  createdAt: true,
 });
 
-export type InsertUser = z.infer<typeof insertUserSchema>;
-export type User = typeof users.$inferSelect;
+export type InsertAnalysis = z.infer<typeof insertAnalysisSchema>;
+export type Analysis = typeof analyses.$inferSelect;
+
+export interface CompetitorData {
+  name: string;
+  price: number;
+  discount?: string;
+  availability?: string;
+  url?: string;
+}
+
+export interface DemandSignal {
+  trend: string;
+  trendDirection: "up" | "down" | "stable";
+  trendPercentage: number;
+  seasonality: string;
+  searchVolume: string;
+  priceVolatility: string;
+}
+
+export interface PriceSimulationPoint {
+  price: number;
+  expectedDemand: number;
+  expectedRevenue: number;
+  expectedProfit: number;
+}
