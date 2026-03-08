@@ -402,65 +402,113 @@ async function runAnalysis(analysisId: number, productInput: string, files: Expr
     ? `\nFor the localCompetitors array: find REAL nearby businesses that compete with this product/service in ${businessLocation}. Include their actual addresses, approximate distances, price ranges, and ratings. Think about what a customer walking around that area would see as alternatives.`
     : "";
 
-  const competitorPrompt = `You are an autonomous AI pricing strategist — think of yourself as a tireless research analyst who leaves no stone unturned. Your job is to give small business owners the most accurate, actionable pricing intelligence possible.
+  const competitorPrompt = `You are a senior pricing strategist with the depth of a McKinsey pricing consultant and the pragmatism of a Main Street business advisor. Your job: give the owner of this business the most ACCURATE, REALISTIC, and ACTIONABLE pricing recommendation possible.
 
 Product/Business: ${productInput}
 Business Type: ${isInPerson ? "In-Person / Local Business" : "Online / E-commerce"}${locationContext}
 
-${webResearchContext ? `\n=== LIVE WEB RESEARCH DATA ===\nThe following data was gathered from real-time web research. Use this as your PRIMARY source for competitor prices, market data, and trends. Cross-reference and validate:\n\n${webResearchContext}\n=== END WEB RESEARCH ===` : ""}
+${webResearchContext ? `\n=== LIVE WEB RESEARCH DATA (PRIMARY SOURCE) ===\n${webResearchContext}\n=== END WEB RESEARCH ===` : ""}
+${localResearchContext ? `\n=== LOCAL COMPETITOR RESEARCH ===\n${localResearchContext}\n=== END LOCAL RESEARCH ===` : ""}
+${internalDataContext ? `\n=== OWNER'S INTERNAL BUSINESS DATA ===\n${internalDataContext}\n=== END INTERNAL DATA ===` : ""}
 
-${localResearchContext ? `\n=== LOCAL COMPETITOR RESEARCH ===\nThe following data was gathered about nearby competitors and local market:\n\n${localResearchContext}\n=== END LOCAL RESEARCH ===` : ""}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 1 — CONTEXT RESOLUTION (CRITICAL)
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Before pricing, determine EXACTLY what is being sold, by whom, in what channel, and to whom.
+A vague input like "steak" has wildly different correct prices:
+  • Steakhouse entrée (restaurant)  → $28–$65
+  • Raw prime ribeye at a butcher   → $18–$40/lb
+  • Frozen steak subscription box   → $12–$22/lb
+  • Food truck steak sandwich       → $13–$18
+  • Grocery store retail pack       → $8–$18/lb
+Resolve the most likely interpretation based on the business type, location context, and wording.
+State your interpretation clearly inside the "productName" and "productCategory" fields.
 
-${internalDataContext ? `\n=== BUSINESS OWNER'S INTERNAL DATA ===\n${internalDataContext}\n=== END INTERNAL DATA ===` : ""}
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 2 — PRICING FRAMEWORK SELECTION
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Choose the RIGHT framework for this product/business. Apply it rigorously:
 
-IMPORTANT INSTRUCTIONS:
-- Use the web research data above as your PRIMARY source. These are REAL prices and REAL competitors found online.
-- If web research found specific competitor prices, use those exact numbers — don't make up different ones.
-- For in-person businesses, consider local factors: rent costs in the area, foot traffic, local demographics, seasonal tourism, etc.
-- Be brutally honest. If the price is too high or too low, say so clearly.
-- Think step by step: first understand the product, then the market, then the competition, then calculate optimal pricing.${localCompetitorNote}
+A. VALUE-BASED PRICING (best for premium, unique, or experience goods)
+   → Price = what the customer believes it's worth, not what it costs
+   → Signals: strong brand, differentiated quality, loyal repeat buyers
+   → Typical markup: 60–200% above cost
 
-Return a JSON object with this exact structure:
+B. COMPETITIVE PRICING (best for commoditized products)
+   → Price = at, slightly below, or slightly above direct competitors
+   → Use actual competitor prices from research as your anchor
+   → Typical variance from market avg: ±5–20%
+
+C. COST-PLUS PRICING (best for services, bespoke, or custom work)
+   → Price = estimated cost × markup factor
+   → Food/beverage: target 28–35% food cost ratio (price = cost ÷ 0.30)
+   → Retail goods: 40–60% gross margin (price = cost ÷ 0.55)
+   → Services: 50–70% margin after labor
+
+D. PSYCHOLOGICAL PRICING (apply to ANY framework for conversion lift)
+   → Use charm prices: $X.99, $X.95, $X.49 (not $X.00 unless luxury)
+   → Anchor high: show a "was" price or premium tier first
+   → Bundle: suggest "2 for $X" or add-on upsells in the action steps
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 3 — REALITY-CHECK BEFORE OUTPUT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Before finalizing any price, verify ALL of the following:
+✓ Is the optimalPrice within the known real-world range for this product category and channel?
+✓ Would a real customer pay this without laughing or feeling ripped off?
+✓ Are the competitor prices actually what real businesses charge? (not fabricated)
+✓ Does the priceSimulation peak profit land AT or NEAR the optimalPrice? (if not, recalculate)
+✓ Is the currentPrice a real estimate for what this type of business currently charges — not a placeholder?
+✓ Are revenue/profit impact percentages computed correctly vs the currentPrice baseline?
+
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+STEP 4 — PRODUCE THE JSON OUTPUT
+━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━
+Return ONLY a valid JSON object — no commentary, no markdown, no code fences:
 {
-  "productName": "cleaned product/business name",
-  "productCategory": "category",
-  "currentPrice": estimated current price as number or null,
+  "productName": "Specific product/business name — include channel context (e.g. 'NY Strip Steak (Steakhouse Entrée)' or 'NY Strip Steak (Butcher Retail, per lb)')",
+  "productCategory": "Specific category including channel — e.g. 'Fine Dining / Steakhouse' not just 'Food'",
+  "currentPrice": typical current price for this type of business as a number (MUST be realistic — a steakhouse entrée is $30–$55, not $15; a raw steak /lb is $12–$35, not $50),
+  "pricingStrategy": "Value-Based" | "Competitive" | "Cost-Plus" | "Psychological" | "Competitive + Psychological",
+  "pricingRationale": "2-3 sentences explaining WHY this specific price. Reference the framework used, specific competitors, and what makes this price defensible.",
   "competitors": [
-    {"name": "Real Competitor Name", "price": 23.99, "discount": "10% off if any", "availability": "In Stock"${isInPerson ? ', "address": "Real address if known", "distance": "X miles away"' : ""}},
-    ... (3-6 competitors — use REAL ones from research data when available)
+    {"name": "Real Business or Brand Name", "price": 29.99, "discount": "10% off or null", "availability": "In Stock or Varies"${isInPerson ? ', "address": "Full street address", "distance": "0.4 miles"' : ""}},
+    ... (4-7 competitors — real businesses at realistic prices. For restaurants/services: use menu prices. For retail: use actual retail prices.)
   ],${localCompetitorInstruction}
   "customerPersona": {
-    "who": "1-2 plain sentences describing the typical buyer${isInPerson ? " — including where they live, how they discover this business" : ""}",
-    "ageRange": "e.g. '25–45 years old'",
-    "whyTheyBuy": "The main reason they choose this product",
-    "whatTheyCareMost": "The one thing that matters most when deciding to buy",
-    "typicalBudget": "What they're usually willing to spend",
-    "whereTheyShop": "${isInPerson ? "Where else they shop locally — mention specific nearby stores or areas" : "Where they typically find and buy products like this online"}",
-    "priceSensitivity": "low" or "medium" or "high"
+    "who": "2 specific sentences about who buys this — age, lifestyle, motivation. Be vivid.${isInPerson ? " Mention how they find this business (walk-by, Google Maps, referral)." : ""}",
+    "ageRange": "XX–YY years old",
+    "whyTheyBuy": "The core emotional and functional reason",
+    "whatTheyCareMost": "The #1 decision factor (quality/price/convenience/brand/trust)",
+    "typicalBudget": "Realistic budget range — e.g. '$30–$50 per dinner out' or '$20–$35 for a scented candle'",
+    "whereTheyShop": "${isInPerson ? "Other local spots they frequent — name real neighborhood businesses or chains" : "Top 3 online channels where they discover and buy products like this"}",
+    "priceSensitivity": "low" | "medium" | "high"
   },
   "demandSignals": {
-    "trend": "Is demand going up, down, or staying flat? Plain explanation with real data points from the research.",
-    "trendDirection": "up" or "down" or "stable",
-    "trendPercentage": number (e.g. 18 for 18%),
-    "seasonality": "When does this sell best and worst?${isInPerson ? " Include local events, tourist seasons, weather impacts." : ""}",
-    "searchVolume": "How much interest exists — reference actual search data or review counts if available from research.",
-    "priceVolatility": "Do prices change often in this market? Reference actual price changes seen in research."
+    "trend": "Concrete 2-3 sentences. Cite real data: e.g. 'Google Trends shows +22% YoY for this query' or 'Yelp reviews for this category grew 18% in this zip code.' Be specific.",
+    "trendDirection": "up" | "down" | "stable",
+    "trendPercentage": realistic number (e.g. 8 for 8% growth),
+    "seasonality": "Month-by-month or quarter-by-quarter pattern. Name actual peak seasons and why.${isInPerson ? " Include local events, tourist seasons, school calendar." : ""}",
+    "searchVolume": "Realistic estimate with units — e.g. '~40,000 searches/month for [keyword]' or 'high — category leader in Google Shopping'",
+    "priceVolatility": "How often and by how much do prices move? Give a concrete range if possible."
   },
-  "marketAverage": average market price as number (calculated from REAL competitor prices found in research),
+  "marketAverage": weighted average of competitor prices as a number (calculate from the competitors array),
   "priceSimulation": [
-    {"price": X, "expectedDemand": Y, "expectedRevenue": Z, "expectedProfit": W},
-    ... (8-10 price points from low to high, with realistic demand curves)
+    ... 10 price points spanning ±40% around the currentPrice.
+    Each: {"price": X.XX, "expectedDemand": Y (units/month), "expectedRevenue": Z, "expectedProfit": W}
+    IMPORTANT: demand must slope downward as price increases (price elasticity), and profit MUST peak close to optimalPrice.
+    Use realistic units — a local restaurant might do 200–800 covers/month; an Etsy seller 20–200 units/month.
   ],
-  "optimalPrice": recommended optimal price as number,
-  "marketPosition": "Premium" or "Mid-range" or "Budget" or "Slightly Premium" etc.,
-  "revenueImpact": "+X%" or "-X%" revenue change from moving to optimal price,
-  "profitImpact": "+X%" or "-X%" profit change from moving to optimal price,
-  "summary": "2-3 sentences. Be specific — reference actual competitors and prices from the research. ${isInPerson ? "Include relevant local context." : ""}",
-  "keyInsight": "The single most important thing the owner should understand — backed by data.",
-  "recommendedAction": "Step-by-step actions. Be specific and practical.${isInPerson ? " Include local-specific advice like signage, local marketing, or neighborhood partnerships." : ""}"
-}
+  "optimalPrice": the price point where expectedProfit is highest in the simulation, expressed with psychological pricing (use .99/.95/.49 unless premium positioning warrants a round number),
+  "marketPosition": "Budget" | "Mid-range" | "Slightly Premium" | "Premium" | "Luxury",
+  "revenueImpact": "+X%" or "-X%" — calculate from (optimalPrice - currentPrice) / currentPrice × 100, adjusted for demand elasticity,
+  "profitImpact": "+X%" or "-X%" — estimate margin improvement at optimalPrice vs currentPrice,
+  "summary": "3 sentences: (1) What this business/product is and where it sits in the market. (2) Why the current price is wrong or right — with specific numbers. (3) What the optimal price achieves.",
+  "keyInsight": "Begin with 'Strategy: [name]' (e.g., 'Strategy: Competitive + Psychological'). Then in 1 sentence explain WHY this price — reference actual competitors or cost structure. Then the single most counterintuitive or non-obvious insight about pricing this product backed by data.",
+  "recommendedAction": "Numbered step-by-step plan. Each step must be concrete and immediately actionable. Include: (1) the exact price to set, (2) how to frame/present it to customers, (3) a psychological pricing tactic (charm price, anchor, bundle), (4) what to monitor, (5) when to re-evaluate.${isInPerson ? " Include local tactics: signage, Google My Business, neighborhood partnerships." : ""}"
+}${localCompetitorNote}
 
-Use the real data from web research whenever available. Make the price simulation realistic with clear profit peaks. Keep language simple and direct.`;
+FINAL REMINDER: If the product input is ambiguous (like 'steak' or 'coffee'), state your interpretation explicitly in productName. The optimalPrice MUST be realistic for the industry — verify it against the competitor prices in your own output before returning.`;
 
   try {
     const response = await replicAI.chat.completions.create({
@@ -485,7 +533,7 @@ Use the real data from web research whenever available. Make the price simulatio
       profitImpact: result.profitImpact,
       marketPosition: result.marketPosition,
       summary: result.summary,
-      keyInsight: result.keyInsight,
+      keyInsight: enrichedKeyInsight,
       recommendedAction: result.recommendedAction,
       competitors: result.competitors as CompetitorData[],
       localCompetitors: result.localCompetitors as LocalCompetitor[] || null,
