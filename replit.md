@@ -7,6 +7,7 @@ An AI-powered pricing optimization tool for small businesses. Users paste a prod
 - **Frontend**: React + TypeScript with Vite, Tailwind CSS, shadcn/ui components
 - **Backend**: Express.js with TypeScript
 - **Database**: PostgreSQL via Drizzle ORM
+- **Auth**: Google OAuth 2.0 via Passport.js with express-session (connect-pg-simple for session store)
 - **AI**: Replit AI Integrations (`gpt-5.2` via `replicAI` client) for all text analysis, image vision, market research, and local competitor analysis
 - **Charts**: Recharts for profit simulation and competitor comparison
 - **File Upload**: Multer for handling multi-file uploads
@@ -57,12 +58,20 @@ shared/
 ```
 
 ## Data Model
-- `analyses` table: stores product input, business type, business location, analysis results (competitors, local competitors, demand signals, price simulation, customer persona, optimal price, recommendations, web research summary), and status
-- `scheduled_analyses` table: stores scheduled monitoring jobs (product input, frequency, next run time, enabled/disabled, last analysis id)
+- `users` table: Google OAuth users (googleId, email, name, picture)
+- `analyses` table: stores product input, business type, business location, analysis results (competitors, local competitors, demand signals, price simulation, customer persona, optimal price, recommendations, web research summary), status, and userId (owner)
+- `scheduled_analyses` table: stores scheduled monitoring jobs (product input, frequency, next run time, enabled/disabled, last analysis id, userId)
 - `shopify_settings` table: stores Shopify store credentials (store name, access token, shop domain)
 
 ## API Endpoints
-- `GET /api/analyses` - List all analyses
+### Auth
+- `GET /api/auth/google` - Initiate Google OAuth flow
+- `GET /api/auth/google/callback` - Google OAuth callback
+- `GET /api/auth/me` - Get current authenticated user (returns 401 if not logged in)
+- `POST /api/auth/logout` - Log out
+
+### Data (all require authentication)
+- `GET /api/analyses` - List user's analyses
 - `GET /api/analyses/:id` - Get single analysis
 - `POST /api/analyses` - Create new analysis (multipart form data with businessType, businessLocation, currentPrice or isNewProduct=true)
 - `DELETE /api/analyses/:id` - Delete analysis
@@ -86,6 +95,8 @@ shared/
 ## Environment
 - DATABASE_URL: PostgreSQL connection
 - SESSION_SECRET: Session management
+- GOOGLE_OAUTH_CLIENT_ID: Google OAuth client ID
+- GOOGLE_OAUTH_CLIENT_SECRET: Google OAuth client secret
 - AI Integrations: Replit-managed OpenAI-compatible endpoint (gpt-5.2)
 - SHOPIFY_API_KEY: Shopify app API key
 - SHOPIFY_API_SECRET: Shopify app API secret

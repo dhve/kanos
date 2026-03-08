@@ -3,8 +3,18 @@ import { pgTable, text, varchar, serial, integer, timestamp, jsonb, real } from 
 import { createInsertSchema } from "drizzle-zod";
 import { z } from "zod";
 
+export const users = pgTable("users", {
+  id: serial("id").primaryKey(),
+  googleId: text("google_id").notNull().unique(),
+  email: text("email").notNull(),
+  name: text("name"),
+  picture: text("picture"),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
 export const analyses = pgTable("analyses", {
   id: serial("id").primaryKey(),
+  userId: integer("user_id"),
   productInput: text("product_input").notNull(),
   productName: text("product_name"),
   productCategory: text("product_category"),
@@ -33,6 +43,7 @@ export const analyses = pgTable("analyses", {
 
 export const scheduledAnalyses = pgTable("scheduled_analyses", {
   id: serial("id").primaryKey(),
+  userId: integer("user_id"),
   productInput: text("product_input").notNull(),
   frequency: text("frequency").notNull().$type<"daily" | "weekly" | "monthly">(),
   enabled: integer("enabled").default(1).notNull(),
@@ -65,6 +76,7 @@ export const insertScheduledAnalysisSchema = createInsertSchema(scheduledAnalyse
   createdAt: true,
 });
 
+export type User = typeof users.$inferSelect;
 export type InsertAnalysis = z.infer<typeof insertAnalysisSchema>;
 export type Analysis = typeof analyses.$inferSelect;
 export type ShopifySettings = typeof shopifySettings.$inferSelect;

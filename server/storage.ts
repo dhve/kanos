@@ -1,11 +1,13 @@
-import { type Analysis, type InsertAnalysis, analyses, type ShopifySettings, type InsertShopifySettings, shopifySettings, type ScheduledAnalysis, type InsertScheduledAnalysis, scheduledAnalyses } from "@shared/schema";
+import { type Analysis, type InsertAnalysis, analyses, type ShopifySettings, type InsertShopifySettings, shopifySettings, type ScheduledAnalysis, type InsertScheduledAnalysis, scheduledAnalyses, type User, users } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc, lte, and } from "drizzle-orm";
 
 export interface IStorage {
+  findOrCreateUser(googleId: string, email: string, name: string | null, picture: string | null): Promise<User>;
+  getUser(id: number): Promise<User | undefined>;
   createAnalysis(data: InsertAnalysis): Promise<Analysis>;
   getAnalysis(id: number): Promise<Analysis | undefined>;
-  getAllAnalyses(): Promise<Analysis[]>;
+  getAllAnalyses(userId?: number): Promise<Analysis[]>;
   updateAnalysis(id: number, data: Partial<InsertAnalysis>): Promise<Analysis | undefined>;
   deleteAnalysis(id: number): Promise<void>;
   getShopifySettings(): Promise<ShopifySettings | undefined>;
@@ -13,13 +15,28 @@ export interface IStorage {
   deleteShopifySettings(): Promise<void>;
   createSchedule(data: InsertScheduledAnalysis): Promise<ScheduledAnalysis>;
   getSchedule(id: number): Promise<ScheduledAnalysis | undefined>;
-  getAllSchedules(): Promise<ScheduledAnalysis[]>;
+  getAllSchedules(userId?: number): Promise<ScheduledAnalysis[]>;
   updateSchedule(id: number, data: Partial<InsertScheduledAnalysis>): Promise<ScheduledAnalysis | undefined>;
   deleteSchedule(id: number): Promise<void>;
   getDueSchedules(): Promise<ScheduledAnalysis[]>;
 }
 
 export class DatabaseStorage implements IStorage {
+  async findOrCreateUser(googleId: string, email: string, name: string | null, picture: string | null): Promise<User> {
+    const [existing] = await db.select().from(users).where(eq(users.googleId, googleId));
+    if (existing) {
+      const [updated] = await db.update(users).set({ email, name, picture }).where(eq(users.id, existing.id)).returning();
+      return updated;
+    }
+    const [user] = await db.insert(users).values({ googleId, email, name, picture }).returning();
+    return user;
+  }
+
+  async getUser(id: number): Promise<User | undefined> {
+    const [user] = await db.select().from(users).where(eq(users.id, id));
+    return user;
+  }
+
   async createAnalysis(data: InsertAnalysis): Promise<Analysis> {
     const [analysis] = await db.insert(analyses).values(data).returning();
     return analysis;
@@ -30,7 +47,10 @@ export class DatabaseStorage implements IStorage {
     return analysis;
   }
 
-  async getAllAnalyses(): Promise<Analysis[]> {
+  async getAllAnalyses(userId?: number): Promise<Analysis[]> {
+    if (userId) {
+      return db.select().from(analyses).where(eq(analyses.userId, userId)).orderBy(desc(analyses.createdAt));
+    }
     return db.select().from(analyses).orderBy(desc(analyses.createdAt));
   }
 
@@ -68,7 +88,10 @@ export class DatabaseStorage implements IStorage {
     return schedule;
   }
 
-  async getAllSchedules(): Promise<ScheduledAnalysis[]> {
+  async getAllSchedules(userId?: number): Promise<ScheduledAnalysis[]> {
+    if (userId) {
+      return db.select().from(scheduledAnalyses).where(eq(scheduledAnalyses.userId, userId)).orderBy(desc(scheduledAnalyses.createdAt));
+    }
     return db.select().from(scheduledAnalyses).orderBy(desc(scheduledAnalyses.createdAt));
   }
 

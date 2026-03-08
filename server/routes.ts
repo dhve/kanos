@@ -1,4 +1,4 @@
-import type { Express } from "express";
+import type { Express, Request, Response, NextFunction } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { openai, replicAI } from "./openai";
@@ -8,6 +8,7 @@ import { testShopifyConnection, listShopifyProducts, updateShopifyVariantPrice, 
 import { z } from "zod";
 import { registerRunAnalysis, startScheduler, computeNextRun } from "./scheduler";
 import { deepResearch, fetchProductPage, extractPageData } from "./web-research";
+import passport from "passport";
 
 const shopifyConnectSchema = z.object({
   storeName: z.string().min(1, "Store name is required"),
@@ -21,14 +22,44 @@ const shopifyUpdatePriceSchema = z.object({
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
 
+function requireAuth(req: Request, res: Response, next: NextFunction) {
+  if (req.isAuthenticated()) return next();
+  res.status(401).json({ message: "Not authenticated" });
+}
+
 export async function registerRoutes(
   httpServer: Server,
   app: Express
 ): Promise<Server> {
 
-  app.get("/api/analyses", async (_req, res) => {
+  app.get("/api/auth/google", passport.authenticate("google", { scope: ["profile", "email"] }));
+
+  app.get("/api/auth/google/callback",
+    passport.authenticate("google", { failureRedirect: "/login" }),
+    (_req, res) => {
+      res.redirect("/");
+    }
+  );
+
+  app.get("/api/auth/me", (req, res) => {
+    if (req.isAuthenticated()) {
+      res.json(req.user);
+    } else {
+      res.status(401).json({ message: "Not authenticated" });
+    }
+  });
+
+  app.post("/api/auth/logout", (req, res) => {
+    req.logout((err) => {
+      if (err) return res.status(500).json({ message: "Logout failed" });
+      res.json({ message: "Logged out" });
+    });
+  });
+
+  app.get("/api/analyses", requireAuth, async (req, res) => {
     try {
-      const analyses = await storage.getAllAnalyses();
+      const userId = req.user!.id;
+      const analyses = await storage.getAllAnalyses(userId);
       res.json(analyses);
     } catch (error) {
       console.error("Error fetching analyses:", error);
@@ -36,7 +67,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/analyses/:id", async (req, res) => {
+  app.get("/api/analyses/:id", requireAuth, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const analysis = await storage.getAnalysis(id);
@@ -48,7 +79,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/analyses/:id", async (req, res) => {
+  app.delete("/api/analyses/:id", requireAuth, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       await storage.deleteAnalysis(id);
@@ -59,7 +90,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/analyses", upload.array("files", 10), async (req, res) => {
+  app.post("/api/analyses", requireAuth, upload.array("files", 10), async (req, res) => {
     try {
       const { productInput, businessType, businessLocation, currentPrice, isNewProduct } = req.body;
       if (!productInput || !productInput.trim()) {
@@ -86,6 +117,7 @@ export async function registerRoutes(
         status: "analyzing",
         hasInternalData: hasFiles ? 1 : 0,
         currentPrice: userPrice,
+        userId: req.user!.id,
       });
 
       res.json(analysis);
@@ -105,7 +137,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/analyses/:id/retry", async (req, res) => {
+  app.post("/api/analyses/:id/retry", requireAuth, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const analysis = await storage.getAnalysis(id);
@@ -132,7 +164,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/analyses/:id/stream", async (req, res) => {
+  app.get("/api/analyses/:id/stream", requireAuth, async (req, res) => {
     const id = parseInt(req.params.id);
     res.setHeader("Content-Type", "text/event-stream");
     res.setHeader("Cache-Control", "no-cache");
@@ -162,7 +194,7 @@ export async function registerRoutes(
     req.on("close", () => {});
   });
 
-  app.get("/api/shopify/status", async (_req, res) => {
+  app.get("/api/shopify/status", requireAuth, async (_req, res) => {
     try {
       const settings = await storage.getShopifySettings();
       if (!settings) return res.json({ connected: false, oauthAvailable: isOAuthConfigured() });
@@ -175,7 +207,7 @@ export async function registerRoutes(
 
   const oauthNonces = new Map<string, { shop: string; expires: number }>();
 
-  app.get("/api/shopify/auth", (req, res) => {
+  app.get("/api/shopify/auth", requireAuth, (req, res) => {
     if (!isOAuthConfigured()) {
       return res.status(400).json({ message: "Shopify OAuth is not configured. Set SHOPIFY_API_KEY and SHOPIFY_API_SECRET." });
     }
@@ -195,7 +227,7 @@ export async function registerRoutes(
     res.json({ authUrl });
   });
 
-  app.get("/api/shopify/callback", async (req, res) => {
+  app.get("/api/shopify/callback", requireAuth, async (req, res) => {
     try {
       const { code, shop, state } = req.query as { code?: string; shop?: string; state?: string };
 
@@ -233,7 +265,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/shopify/connect", async (req, res) => {
+  app.post("/api/shopify/connect", requireAuth, async (req, res) => {
     try {
       const parsed = shopifyConnectSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -262,7 +294,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/shopify/disconnect", async (_req, res) => {
+  app.delete("/api/shopify/disconnect", requireAuth, async (_req, res) => {
     try {
       await storage.deleteShopifySettings();
       res.json({ connected: false });
@@ -272,7 +304,7 @@ export async function registerRoutes(
     }
   });
 
-  app.get("/api/shopify/products", async (req, res) => {
+  app.get("/api/shopify/products", requireAuth, async (req, res) => {
     try {
       const settings = await storage.getShopifySettings();
       if (!settings) return res.status(400).json({ message: "Shopify not connected" });
@@ -286,7 +318,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/shopify/update-price", async (req, res) => {
+  app.post("/api/shopify/update-price", requireAuth, async (req, res) => {
     try {
       const settings = await storage.getShopifySettings();
       if (!settings) return res.status(400).json({ message: "Shopify not connected" });
@@ -320,9 +352,10 @@ export async function registerRoutes(
     frequency: z.enum(["daily", "weekly", "monthly"]),
   });
 
-  app.get("/api/schedules", async (_req, res) => {
+  app.get("/api/schedules", requireAuth, async (req, res) => {
     try {
-      const schedules = await storage.getAllSchedules();
+      const userId = req.user!.id;
+      const schedules = await storage.getAllSchedules(userId);
       res.json(schedules);
     } catch (error) {
       console.error("Error fetching schedules:", error);
@@ -330,7 +363,7 @@ export async function registerRoutes(
     }
   });
 
-  app.post("/api/schedules", async (req, res) => {
+  app.post("/api/schedules", requireAuth, async (req, res) => {
     try {
       const parsed = scheduleSchema.safeParse(req.body);
       if (!parsed.success) {
@@ -343,6 +376,7 @@ export async function registerRoutes(
         frequency,
         enabled: 1,
         nextRunAt,
+        userId: req.user!.id,
       });
       res.json(schedule);
     } catch (error) {
@@ -355,7 +389,7 @@ export async function registerRoutes(
     enabled: z.boolean(),
   });
 
-  app.patch("/api/schedules/:id", async (req, res) => {
+  app.patch("/api/schedules/:id", requireAuth, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       const parsed = schedulePatchSchema.safeParse(req.body);
@@ -373,7 +407,7 @@ export async function registerRoutes(
     }
   });
 
-  app.delete("/api/schedules/:id", async (req, res) => {
+  app.delete("/api/schedules/:id", requireAuth, async (req, res) => {
     try {
       const id = parseInt(req.params.id);
       await storage.deleteSchedule(id);
