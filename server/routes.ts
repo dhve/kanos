@@ -158,8 +158,8 @@ Be realistic and data-driven. If the input is a URL, analyze what the product li
   try {
     await storage.updateAnalysis(analysisId, { status: "analyzing_market" });
 
-    const response = await openai.chat.completions.create({
-      model: "MiniMaxAI/MiniMax-M2.5",
+    const response = await replicAI.chat.completions.create({
+      model: "gpt-5.2",
       messages: [{ role: "user", content: competitorPrompt }],
     });
 
@@ -237,8 +237,8 @@ async function extractInternalData(files: Express.Multer.File[]): Promise<string
   if (summaries.length === 0) return "";
 
   try {
-    const extractResponse = await openai.chat.completions.create({
-      model: "MiniMaxAI/MiniMax-M2.5",
+    const extractResponse = await replicAI.chat.completions.create({
+      model: "gpt-5.2",
       messages: [{
         role: "user",
         content: `Extract and summarize all business-relevant data from these files. Focus on: pricing data, sales volumes, revenue, costs, margins, marketing positioning, target demographics, and any other business intelligence.\n\n${summaries.join("\n\n---\n\n")}`,
