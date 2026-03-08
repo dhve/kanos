@@ -61,7 +61,7 @@ export async function registerRoutes(
 
   app.post("/api/analyses", upload.array("files", 10), async (req, res) => {
     try {
-      const { productInput, businessType, businessLocation } = req.body;
+      const { productInput, businessType, businessLocation, currentPrice, isNewProduct } = req.body;
       if (!productInput || !productInput.trim()) {
         return res.status(400).json({ message: "Product URL or name is required" });
       }
@@ -69,12 +69,23 @@ export async function registerRoutes(
       const files = req.files as Express.Multer.File[] | undefined;
       const hasFiles = files && files.length > 0;
 
+      const newProduct = isNewProduct === "true";
+      const parsedPrice = currentPrice !== undefined && currentPrice !== "" ? parseFloat(currentPrice) : null;
+      const validPrice = parsedPrice !== null && Number.isFinite(parsedPrice) && parsedPrice >= 0;
+
+      if (!newProduct && !validPrice) {
+        return res.status(400).json({ message: "Please provide your current price or mark this as a new product." });
+      }
+
+      const userPrice = newProduct ? null : (validPrice ? parsedPrice : null);
+
       const analysis = await storage.createAnalysis({
         productInput: productInput.trim(),
         businessType: businessType || "online",
         businessLocation: businessLocation?.trim() || null,
         status: "analyzing",
         hasInternalData: hasFiles ? 1 : 0,
+        currentPrice: userPrice,
       });
 
       res.json(analysis);
@@ -82,6 +93,8 @@ export async function registerRoutes(
       runAnalysis(analysis.id, productInput.trim(), files || [], {
         businessType: businessType || "online",
         businessLocation: businessLocation?.trim() || null,
+        userCurrentPrice: userPrice,
+        isNewProduct: newProduct,
       }).catch(err => {
         console.error("Analysis failed:", err);
         storage.updateAnalysis(analysis.id, { status: "failed" });
@@ -353,10 +366,12 @@ export async function registerRoutes(
 interface AnalysisOptions {
   businessType?: "online" | "in_person";
   businessLocation?: string | null;
+  userCurrentPrice?: number | null;
+  isNewProduct?: boolean;
 }
 
 async function runAnalysis(analysisId: number, productInput: string, files: Express.Multer.File[], options: AnalysisOptions = {}) {
-  const { businessType = "online", businessLocation = null } = options;
+  const { businessType = "online", businessLocation = null, userCurrentPrice = null, isNewProduct = false } = options;
   let internalDataContext = "";
   let webResearchContext = "";
   let localResearchContext = "";
@@ -393,8 +408,8 @@ async function runAnalysis(analysisId: number, productInput: string, files: Expr
   const localCompetitorInstruction = isInPerson
     ? `
   "localCompetitors": [
-    {"name": "Nearby Business Name", "address": "123 Main St, City", "distance": "0.3 miles", "priceRange": "$15-$25", "rating": "4.5/5", "type": "Direct competitor"},
-    ... (3-8 nearby competitors with real addresses and distances)
+    {"name": "Nearby Business Name", "address": "123 Main St, City", "distance": "0.3 miles", "priceRange": "$15-$25", "rating": "4.5/5", "reviewCount": "328 reviews", "type": "Direct competitor"},
+    ... (3-8 nearby competitors with real addresses, distances, Google/Yelp ratings, and review counts)
   ],`
     : "";
 
@@ -402,10 +417,16 @@ async function runAnalysis(analysisId: number, productInput: string, files: Expr
     ? `\nFor the localCompetitors array: find REAL nearby businesses that compete with this product/service in ${businessLocation}. Include their actual addresses, approximate distances, price ranges, and ratings. Think about what a customer walking around that area would see as alternatives.`
     : "";
 
+  const userPriceContext = userCurrentPrice !== null && userCurrentPrice !== undefined
+    ? `\nOwner's Current Price: $${userCurrentPrice.toFixed(2)} (PROVIDED BY THE OWNER — treat this as FACT, not an estimate. Use this exact number as the baseline for all comparisons, revenue/profit impact calculations, and price simulation.)`
+    : isNewProduct
+    ? `\nThis is a NEW PRODUCT with no current price yet. The owner is launching this for the first time and needs a launch price recommendation. Do NOT fabricate a "currentPrice" — set it to null. Focus your recommendation on what the FIRST price should be, with emphasis on market entry strategy.`
+    : "";
+
   const competitorPrompt = `You are a senior pricing strategist with the depth of a McKinsey pricing consultant and the pragmatism of a Main Street business advisor. Your job: give the owner of this business the most ACCURATE, REALISTIC, and ACTIONABLE pricing recommendation possible.
 
 Product/Business: ${productInput}
-Business Type: ${isInPerson ? "In-Person / Local Business" : "Online / E-commerce"}${locationContext}
+Business Type: ${isInPerson ? "In-Person / Local Business" : "Online / E-commerce"}${locationContext}${userPriceContext}
 
 ${webResearchContext ? `\n=== LIVE WEB RESEARCH DATA (PRIMARY SOURCE) ===\n${webResearchContext}\n=== END WEB RESEARCH ===` : ""}
 ${localResearchContext ? `\n=== LOCAL COMPETITOR RESEARCH ===\n${localResearchContext}\n=== END LOCAL RESEARCH ===` : ""}
@@ -468,12 +489,12 @@ Return ONLY a valid JSON object — no commentary, no markdown, no code fences:
 {
   "productName": "Specific product/business name — include channel context (e.g. 'NY Strip Steak (Steakhouse Entrée)' or 'NY Strip Steak (Butcher Retail, per lb)')",
   "productCategory": "Specific category including channel — e.g. 'Fine Dining / Steakhouse' not just 'Food'",
-  "currentPrice": typical current price for this type of business as a number (MUST be realistic — a steakhouse entrée is $30–$55, not $15; a raw steak /lb is $12–$35, not $50),
+  "currentPrice": ${userCurrentPrice ? `${userCurrentPrice} (USE THE OWNER'S PROVIDED PRICE — do NOT change it)` : isNewProduct ? `null (new product — no current price exists yet)` : `typical current price for this type of business as a number (MUST be realistic — a steakhouse entrée is $30–$55, not $15; a raw steak /lb is $12–$35, not $50)`},
   "pricingStrategy": "Value-Based" | "Competitive" | "Cost-Plus" | "Psychological" | "Competitive + Psychological",
   "pricingRationale": "2-3 sentences explaining WHY this specific price. Reference the framework used, specific competitors, and what makes this price defensible.",
   "competitors": [
-    {"name": "Real Business or Brand Name", "price": 29.99, "discount": "10% off or null", "availability": "In Stock or Varies"${isInPerson ? ', "address": "Full street address", "distance": "0.4 miles"' : ""}},
-    ... (4-7 competitors — real businesses at realistic prices. For restaurants/services: use menu prices. For retail: use actual retail prices.)
+    {"name": "Real Business or Brand Name", "price": 29.99, "discount": "10% off or null", "availability": "In Stock or Varies", "rating": "4.5/5", "reviewCount": "1,240 reviews"${isInPerson ? ', "address": "Full street address", "distance": "0.4 miles"' : ""}},
+    ... (4-7 competitors — real businesses at realistic prices with REAL ratings/review counts from Google, Yelp, Amazon, etc. For restaurants/services: use menu prices + Yelp/Google ratings. For retail: use actual retail prices + Amazon/product review counts.)
   ],${localCompetitorInstruction}
   "customerPersona": {
     "who": "2 specific sentences about who buys this — age, lifestyle, motivation. Be vivid.${isInPerson ? " Mention how they find this business (walk-by, Google Maps, referral)." : ""}",
@@ -526,7 +547,7 @@ FINAL REMINDER: If the product input is ambiguous (like 'steak' or 'coffee'), st
       status: "completed",
       productName: result.productName,
       productCategory: result.productCategory,
-      currentPrice: result.currentPrice,
+      currentPrice: isNewProduct ? null : (userCurrentPrice ?? result.currentPrice),
       optimalPrice: result.optimalPrice,
       marketAverage: result.marketAverage,
       revenueImpact: result.revenueImpact,

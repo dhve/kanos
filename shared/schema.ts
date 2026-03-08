@@ -80,6 +80,8 @@ export interface CompetitorData {
   url?: string;
   address?: string;
   distance?: string;
+  rating?: string;
+  reviewCount?: string;
 }
 
 export interface LocalCompetitor {
@@ -88,6 +90,7 @@ export interface LocalCompetitor {
   distance?: string;
   priceRange?: string;
   rating?: string;
+  reviewCount?: string;
   type?: string;
 }
 

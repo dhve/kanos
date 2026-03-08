@@ -109,10 +109,10 @@ ${pageData ? `\n=== DATA FROM PRODUCT PAGE ===\n${pageData}\n=== END ===` : ""}
 Using your training data and knowledge, provide detailed research:
 
 1. **Product Identification**: What exactly is this product? Clean name, category, typical price range.
-2. **Real Competitors**: Name 5-8 REAL companies/products that compete. Include actual brand names, actual price points you know about, and their market positioning.
+2. **Real Competitors**: Name 5-8 REAL companies/products that compete. Include actual brand names, actual price points you know about, their market positioning, customer rating (e.g. 4.5/5), and approximate review count (e.g. "2,340 reviews on Amazon").
 3. **Market Data**: Market size estimates, growth trends, seasonal patterns.
 4. **Price Intelligence**: What prices are competitors actually charging? What discounts are common? What's the typical markup in this industry?
-5. **Consumer Behavior**: How do buyers research and purchase this type of product? What reviews say? What complaints are common?
+5. **Consumer Behavior**: How do buyers research and purchase this type of product? What do reviews commonly praise or criticize? What complaints are most frequent?
 ${businessType === "in_person" && businessLocation ? `6. **Local Market Context for ${businessLocation}**: Cost of living, typical pricing for this type of business in that area, local economic conditions, foot traffic patterns, neighborhood demographics.` : ""}
 
 Be specific. Use real brand names, real prices, real data points. Don't hedge or be vague — give concrete numbers and names.`;
@@ -140,7 +140,8 @@ Provide detailed local intelligence:
    - Business name
    - Approximate address or neighborhood
    - Estimated price range
-   - Customer ratings/reputation
+   - Google/Yelp rating (e.g. 4.3/5) and approximate review count (e.g. "328 reviews")
+   - What reviewers commonly praise and complain about
    - How far from the center of ${businessLocation}
    
 2. **Local Market Dynamics**:

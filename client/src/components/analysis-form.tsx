@@ -1,11 +1,12 @@
 import { useState, useRef } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { Separator } from "@/components/ui/separator";
 import { useToast } from "@/hooks/use-toast";
 import {
   Search, Upload, X, FileText, Image, FileSpreadsheet, Loader2,
   Sparkles, Clock, Zap, Globe, MapPin, Store, ArrowLeft, ArrowRight,
-  CheckCircle2,
+  CheckCircle2, DollarSign, PackagePlus,
 } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
@@ -34,6 +35,8 @@ export function AnalysisForm({ onAnalysisCreated }: AnalysisFormProps) {
   const [frequency, setFrequency] = useState<Frequency>("weekly");
   const [businessType, setBusinessType] = useState<BusinessType>("online");
   const [businessLocation, setBusinessLocation] = useState("");
+  const [currentPrice, setCurrentPrice] = useState("");
+  const [isNewProduct, setIsNewProduct] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -41,6 +44,8 @@ export function AnalysisForm({ onAnalysisCreated }: AnalysisFormProps) {
     if (step === 2) {
       if (!productInput.trim()) return false;
       if (businessType === "in_person" && !businessLocation.trim()) return false;
+      if (!isNewProduct && !currentPrice.trim()) return false;
+      if (!isNewProduct && currentPrice.trim() && isNaN(parseFloat(currentPrice))) return false;
     }
     return true;
   };
@@ -80,6 +85,11 @@ export function AnalysisForm({ onAnalysisCreated }: AnalysisFormProps) {
       if (businessType === "in_person" && businessLocation.trim()) {
         formData.append("businessLocation", businessLocation.trim());
       }
+      if (isNewProduct) {
+        formData.append("isNewProduct", "true");
+      } else if (currentPrice.trim()) {
+        formData.append("currentPrice", currentPrice.trim());
+      }
       files.forEach((file) => formData.append("files", file));
 
       const res = await fetch("/api/analyses", { method: "POST", body: formData });
@@ -102,6 +112,8 @@ export function AnalysisForm({ onAnalysisCreated }: AnalysisFormProps) {
       setFiles([]);
       setMode("once");
       setBusinessLocation("");
+      setCurrentPrice("");
+      setIsNewProduct(false);
       setStep(1);
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
@@ -262,6 +274,47 @@ export function AnalysisForm({ onAnalysisCreated }: AnalysisFormProps) {
                   ? "Examples: Nike Air Max · amazon.com/dp/B0... · Handmade soy candles"
                   : "Examples: Italian restaurant · Yoga studio · Nail salon"}
               </p>
+            </div>
+
+            <Separator className="my-1" />
+
+            <div className="space-y-2">
+              <p className="text-xs font-semibold text-foreground leading-tight">What's your current price?</p>
+
+              {!isNewProduct && (
+                <div className="relative">
+                  <DollarSign className="absolute left-3 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-muted-foreground pointer-events-none" />
+                  <Input
+                    data-testid="input-current-price"
+                    type="number"
+                    step="0.01"
+                    min="0"
+                    placeholder="e.g. 29.99"
+                    value={currentPrice}
+                    onChange={(e) => setCurrentPrice(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && e.preventDefault()}
+                    className="pl-9 text-sm bg-card"
+                    disabled={isSubmitting}
+                  />
+                </div>
+              )}
+
+              <button
+                type="button"
+                onClick={() => { setIsNewProduct(!isNewProduct); if (!isNewProduct) setCurrentPrice(""); }}
+                className={`w-full flex items-center gap-2.5 rounded-lg border px-3 py-2 text-left transition-all ${
+                  isNewProduct
+                    ? "border-chart-4/50 bg-chart-4/6 ring-1 ring-chart-4/20"
+                    : "border-border bg-card hover:border-border/80 hover:bg-muted/30"
+                }`}
+                data-testid="button-new-product"
+              >
+                <PackagePlus className={`w-3.5 h-3.5 shrink-0 ${isNewProduct ? "text-chart-4" : "text-muted-foreground"}`} />
+                <span className={`text-xs font-medium ${isNewProduct ? "text-foreground" : "text-muted-foreground"}`}>
+                  New product — no current price yet
+                </span>
+                {isNewProduct && <CheckCircle2 className="w-3.5 h-3.5 text-chart-4 ml-auto shrink-0" />}
+              </button>
             </div>
           </div>
         )}

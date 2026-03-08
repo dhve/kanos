@@ -16,9 +16,12 @@ An AI-powered pricing optimization tool for small businesses. Users paste a prod
 
 ## Key Features
 - Minimal input: just a product URL, name, or business description
+- **Current price input**: User provides their current price (required) or marks as "new product" for launch pricing
 - **Business type selection**: Online (e-commerce) or In-Person (local/physical business)
-- **Location-aware analysis**: For in-person businesses, enter a city/neighborhood and get nearby competitor data with real addresses, distances, ratings
+- **Location-aware analysis**: For in-person businesses, enter a city/neighborhood and get nearby competitor data with real addresses, distances, ratings, review counts
 - Multi-step autonomous AI research pipeline (page fetching, market research, local research, final analysis)
+- **Pricing framework engine**: AI selects between Value-Based, Competitive, Cost-Plus, or Psychological pricing with explicit rationale
+- **Competitor reviews**: Ratings and review counts gathered for all competitors (Google, Yelp, Amazon)
 - Optional internal data upload (Excel, CSV, PDF, Word, PowerPoint, images)
 - AI-powered competitor discovery and market analysis
 - Customer persona generation
@@ -61,7 +64,7 @@ shared/
 ## API Endpoints
 - `GET /api/analyses` - List all analyses
 - `GET /api/analyses/:id` - Get single analysis
-- `POST /api/analyses` - Create new analysis (multipart form data with optional businessType, businessLocation)
+- `POST /api/analyses` - Create new analysis (multipart form data with businessType, businessLocation, currentPrice or isNewProduct=true)
 - `DELETE /api/analyses/:id` - Delete analysis
 - `GET /api/analyses/:id/stream` - SSE stream for analysis progress
 - `GET /api/schedules` - List all scheduled monitors

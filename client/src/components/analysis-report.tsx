@@ -404,8 +404,20 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
                       </p>
                     )}
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
+                  <div className="flex flex-col items-end gap-0.5 shrink-0">
                     <span className="text-xs font-mono font-bold">${comp.price.toFixed(2)}</span>
+                    <div className="flex items-center gap-1.5 flex-wrap justify-end">
+                      {comp.rating && (
+                        <span className="text-[10px] text-muted-foreground" data-testid={`competitor-rating-${i}`}>
+                          ★ {comp.rating}
+                        </span>
+                      )}
+                      {comp.reviewCount && (
+                        <span className="text-[10px] text-muted-foreground" data-testid={`competitor-reviews-${i}`}>
+                          {comp.reviewCount}
+                        </span>
+                      )}
+                    </div>
                     {comp.discount && <Badge variant="secondary" className="text-[10px]">{comp.discount}</Badge>}
                   </div>
                 </div>
@@ -447,7 +459,8 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
                       </p>
                     )}
                     <div className="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                      {comp.rating && <Badge variant="secondary" className="text-[10px]">{comp.rating}</Badge>}
+                      {comp.rating && <Badge variant="secondary" className="text-[10px]" data-testid={`local-competitor-rating-${i}`}>★ {comp.rating}</Badge>}
+                      {comp.reviewCount && <Badge variant="secondary" className="text-[10px]" data-testid={`local-competitor-reviews-${i}`}>{comp.reviewCount}</Badge>}
                       {comp.type && <Badge variant="outline" className="text-[10px]">{comp.type}</Badge>}
                     </div>
                   </div>
