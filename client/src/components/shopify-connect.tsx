@@ -207,24 +207,28 @@ export function ShopifyConnect() {
                 <StepNumber num={1} done={step > 1} />
                 <div className="flex-1 space-y-1.5">
                   <p className="text-xs font-semibold leading-tight">
-                    Add these URLs to your{" "}
-                    <a href="https://partners.shopify.com" target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2">
-                      Shopify app settings
+                    Go to{" "}
+                    <a href="https://partners.shopify.com/organizations" target="_blank" rel="noopener noreferrer" className="text-primary underline underline-offset-2 inline-flex items-center gap-0.5">
+                      Shopify Partners <ExternalLink className="w-3 h-3" />
                     </a>
+                    {" → App distribution"}
                   </p>
                   {step === 1 && (
-                    <div className="space-y-2">
+                    <div className="space-y-2.5">
+                      <ol className="space-y-1.5 text-[11px] text-muted-foreground">
+                        <li className="flex gap-1.5"><span className="font-bold text-foreground shrink-0">1.</span><span>On that page, click the green <span className="font-semibold text-foreground">"Visit Dev Dashboard"</span> button</span></li>
+                        <li className="flex gap-1.5"><span className="font-bold text-foreground shrink-0">2.</span><span>Click your app, then open <span className="font-semibold text-foreground">Configuration</span> in the left menu</span></li>
+                        <li className="flex gap-1.5"><span className="font-bold text-foreground shrink-0">3.</span><span>Scroll to <span className="font-semibold text-foreground">URLs</span> and paste these two values:</span></li>
+                      </ol>
                       <div>
                         <p className="text-[10px] text-muted-foreground mb-1">App URL</p>
                         <Copyable value={origin} />
                       </div>
                       <div>
-                        <p className="text-[10px] text-muted-foreground mb-1">Allowed redirection URL</p>
+                        <p className="text-[10px] text-muted-foreground mb-1">Allowed redirection URL(s)</p>
                         <Copyable value={`${origin}/api/shopify/callback`} />
                       </div>
-                      <p className="text-[10px] text-muted-foreground leading-snug">
-                        Go to <span className="font-medium">Partners</span> {" > "} <span className="font-medium">Apps</span> {" > "} your app {" > "} <span className="font-medium">Configuration</span>. Paste both URLs and save.
-                      </p>
+                      <p className="text-[10px] text-muted-foreground">Then scroll down and click <span className="font-semibold text-foreground">Save</span>.</p>
                       <Button
                         size="sm"
                         className="w-full bg-primary text-primary-foreground"
