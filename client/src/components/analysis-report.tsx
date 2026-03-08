@@ -12,9 +12,9 @@ import type { Analysis, ShopifyProduct } from "@shared/schema";
 import { apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import {
-  TrendingUp, TrendingDown, Minus, DollarSign, Target, BarChart3, Lightbulb, Users,
+  TrendingUp, TrendingDown, Minus, Target, BarChart3, Lightbulb, Users,
   Activity, ShoppingBag, Heart, MapPin, Wallet, Zap, Tag, CheckCircle2, Sparkles,
-  Search, Loader2, ArrowRight,
+  Search, Loader2, ArrowRight, DollarSign, Percent, ArrowUpRight, ArrowDownRight,
 } from "lucide-react";
 import { SiShopify } from "react-icons/si";
 import {
@@ -71,16 +71,21 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
   });
 
   const trendDir = analysis.demandSignals?.trendDirection;
+  const priceDiff = analysis.optimalPrice && analysis.currentPrice
+    ? ((analysis.optimalPrice - analysis.currentPrice) / analysis.currentPrice * 100)
+    : null;
+  const vsMarket = analysis.optimalPrice && analysis.marketAverage
+    ? ((analysis.optimalPrice - analysis.marketAverage) / analysis.marketAverage * 100)
+    : null;
 
   return (
     <div className="space-y-6">
-      {/* Header */}
+      {/* Report header */}
       <div>
         <div className="flex items-center gap-2 mb-2 flex-wrap">
           {analysis.businessType === "in_person" && (
             <Badge variant="outline" className="text-[10px] uppercase tracking-wide font-semibold border-orange-500/30 text-orange-600" data-testid="badge-business-type">
-              <MapPin className="w-3 h-3 mr-1" />
-              Local Business
+              <MapPin className="w-3 h-3 mr-1" />Local Business
             </Badge>
           )}
           {analysis.marketPosition && (
@@ -94,107 +99,200 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
             </span>
           )}
         </div>
-        <h1 className="text-3xl font-bold tracking-tight leading-tight" data-testid="text-report-title">
+        <h1 className="text-2xl font-bold tracking-tight leading-tight" data-testid="text-report-title">
           {analysis.productName || analysis.productInput}
         </h1>
         {analysis.businessLocation && (
-          <p className="text-sm text-muted-foreground mt-1.5 flex items-center gap-1.5" data-testid="text-business-location">
+          <p className="text-sm text-muted-foreground mt-1 flex items-center gap-1.5" data-testid="text-business-location">
             <MapPin className="w-3.5 h-3.5 text-orange-500 shrink-0" />
             {analysis.businessLocation}
           </p>
         )}
       </div>
 
-      {/* Price recommendation hero */}
+      {/* KPI Metrics Bar */}
       {analysis.optimalPrice && (
-        <div className="rounded-2xl border bg-card shadow-sm overflow-hidden">
-          <div className="bg-gradient-to-r from-primary/8 to-primary/3 px-6 py-5 border-b">
-            <p className="text-xs font-semibold uppercase tracking-widest text-primary/80 mb-1">AI Recommendation</p>
-            <div className="flex items-end gap-4 flex-wrap">
+        <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
+          <KPICard
+            label="Optimal Price"
+            value={`$${analysis.optimalPrice.toFixed(2)}`}
+            icon={<DollarSign className="w-3.5 h-3.5" />}
+            accent="primary"
+            testId="kpi-optimal-price"
+            highlight
+          />
+          {analysis.currentPrice && (
+            <KPICard
+              label="Your Current"
+              value={`$${analysis.currentPrice.toFixed(2)}`}
+              icon={<Tag className="w-3.5 h-3.5" />}
+              accent="muted"
+              testId="kpi-current-price"
+              sub={priceDiff !== null
+                ? `${priceDiff > 0 ? "+" : ""}${priceDiff.toFixed(0)}% change`
+                : undefined}
+            />
+          )}
+          {analysis.marketAverage && (
+            <KPICard
+              label="Market Average"
+              value={`$${analysis.marketAverage.toFixed(2)}`}
+              icon={<BarChart3 className="w-3.5 h-3.5" />}
+              accent="chart-3"
+              testId="kpi-market-avg"
+              sub={vsMarket !== null
+                ? `You'd be ${vsMarket > 0 ? "+" : ""}${vsMarket.toFixed(0)}% vs avg`
+                : undefined}
+            />
+          )}
+          {analysis.demandSignals?.trendDirection && (
+            <KPICard
+              label="Market Trend"
+              value={`${trendDir === "up" ? "↑" : trendDir === "down" ? "↓" : "→"} ${analysis.demandSignals.trendPercentage ?? ""}%`}
+              icon={trendDir === "up"
+                ? <TrendingUp className="w-3.5 h-3.5" />
+                : trendDir === "down"
+                ? <TrendingDown className="w-3.5 h-3.5" />
+                : <Minus className="w-3.5 h-3.5" />}
+              accent={trendDir === "up" ? "chart-2" : trendDir === "down" ? "destructive" : "muted"}
+              testId="kpi-trend"
+              sub={trendDir === "up" ? "Growing demand" : trendDir === "down" ? "Declining demand" : "Stable market"}
+            />
+          )}
+        </div>
+      )}
+
+      {/* Price Recommendation Hero */}
+      {analysis.optimalPrice && (
+        <div className="rounded-2xl border bg-gradient-to-br from-primary/6 via-primary/3 to-transparent overflow-hidden">
+          <div className="px-6 py-5 border-b border-primary/10">
+            <div className="flex items-start justify-between flex-wrap gap-4">
               <div>
+                <div className="flex items-center gap-2 mb-1.5">
+                  <div className="w-7 h-7 rounded-lg bg-primary/15 flex items-center justify-center">
+                    <Sparkles className="w-3.5 h-3.5 text-primary" />
+                  </div>
+                  <p className="text-xs font-bold uppercase tracking-widest text-primary/80">AI Recommendation</p>
+                </div>
                 <p className="text-5xl font-bold tracking-tight text-foreground" data-testid="text-optimal-price">
                   ${analysis.optimalPrice.toFixed(2)}
                 </p>
-                <p className="text-sm text-muted-foreground mt-1">Recommended price</p>
+                <p className="text-sm text-muted-foreground mt-1">Recommended price point</p>
               </div>
-              {(analysis.currentPrice || analysis.marketAverage) && (
-                <div className="flex gap-4 pb-1">
-                  {analysis.currentPrice && (
-                    <div>
-                      <p className="text-xl font-semibold text-foreground/60" data-testid="text-current-price">${analysis.currentPrice.toFixed(2)}</p>
-                      <p className="text-xs text-muted-foreground">Your price</p>
+              {(analysis.revenueImpact || analysis.profitImpact) && (
+                <div className="flex gap-4">
+                  {analysis.revenueImpact && (
+                    <div className="text-center">
+                      <div className={`flex items-center gap-1 justify-center ${analysis.revenueImpact.startsWith("+") ? "text-chart-2" : "text-muted-foreground"}`}>
+                        {analysis.revenueImpact.startsWith("+")
+                          ? <ArrowUpRight className="w-4 h-4" />
+                          : <ArrowDownRight className="w-4 h-4" />}
+                        <span className="text-xl font-bold" data-testid="text-revenue-impact">{analysis.revenueImpact}</span>
+                      </div>
+                      <p className="text-[10px] text-muted-foreground mt-0.5">Revenue</p>
                     </div>
                   )}
-                  {analysis.marketAverage && (
-                    <div>
-                      <p className="text-xl font-semibold text-foreground/60" data-testid="text-market-average">${analysis.marketAverage.toFixed(2)}</p>
-                      <p className="text-xs text-muted-foreground">Market avg</p>
+                  {analysis.profitImpact && (
+                    <div className="text-center">
+                      <div className={`flex items-center gap-1 justify-center ${analysis.profitImpact.startsWith("+") ? "text-primary" : "text-muted-foreground"}`}>
+                        {analysis.profitImpact.startsWith("+")
+                          ? <ArrowUpRight className="w-4 h-4" />
+                          : <ArrowDownRight className="w-4 h-4" />}
+                        <span className="text-xl font-bold" data-testid="text-profit-impact">{analysis.profitImpact}</span>
+                      </div>
+                      <p className="text-[10px] text-muted-foreground mt-0.5">Profit</p>
                     </div>
                   )}
                 </div>
               )}
             </div>
           </div>
-          {(analysis.revenueImpact || analysis.profitImpact) && (
-            <div className="px-6 py-3 flex gap-6 flex-wrap">
-              {analysis.revenueImpact && (
-                <div>
-                  <p className="text-xs text-muted-foreground">Revenue impact</p>
-                  <p className="text-sm font-semibold text-chart-2" data-testid="text-revenue-impact">{analysis.revenueImpact}</p>
-                </div>
-              )}
-              {analysis.profitImpact && (
-                <div>
-                  <p className="text-xs text-muted-foreground">Profit impact</p>
-                  <p className="text-sm font-semibold text-primary" data-testid="text-profit-impact">{analysis.profitImpact}</p>
-                </div>
-              )}
+
+          {/* Summary inside the hero */}
+          {analysis.summary && (
+            <div className="px-6 py-4">
+              <p className="text-sm text-muted-foreground leading-relaxed" data-testid="text-summary">{analysis.summary}</p>
             </div>
           )}
         </div>
       )}
 
-      {/* Summary */}
-      {analysis.summary && (
-        <div className="flex gap-3 p-4 rounded-xl bg-muted/40 border">
-          <div className="w-8 h-8 rounded-lg bg-primary/10 flex items-center justify-center shrink-0 mt-0.5">
-            <Activity className="w-4 h-4 text-primary" />
-          </div>
-          <p className="text-sm leading-relaxed" data-testid="text-summary">{analysis.summary}</p>
-        </div>
-      )}
-
-      {/* Key insight */}
+      {/* Key Insight */}
       {analysis.keyInsight && (
-        <div className="flex gap-3 p-4 rounded-xl bg-chart-4/6 border border-chart-4/20">
+        <div className="flex gap-3 p-4 rounded-xl bg-chart-4/5 border border-chart-4/15">
           <div className="w-8 h-8 rounded-lg bg-chart-4/12 flex items-center justify-center shrink-0 mt-0.5">
             <Lightbulb className="w-4 h-4 text-chart-4" />
           </div>
           <div>
-            <p className="text-xs font-semibold text-chart-4 uppercase tracking-wide mb-1">Key Insight</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-chart-4 mb-1">Key Insight</p>
             <p className="text-sm leading-relaxed" data-testid="text-key-insight">{analysis.keyInsight}</p>
           </div>
         </div>
       )}
 
+      {/* Recommended Action */}
+      {analysis.recommendedAction && (
+        <Card className="shadow-sm border-chart-2/20 bg-chart-2/3">
+          <CardContent className="pt-5 pb-5">
+            <div className="flex gap-3">
+              <div className="w-8 h-8 rounded-lg bg-chart-2/15 flex items-center justify-center shrink-0 mt-0.5">
+                <ArrowRight className="w-4 h-4 text-chart-2" />
+              </div>
+              <div className="w-full">
+                <p className="text-sm font-bold mb-2">Your Next Steps</p>
+                <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line" data-testid="text-recommended-action">
+                  {analysis.recommendedAction}
+                </p>
+                <div className="mt-4 pt-3 border-t border-chart-2/15">
+                  {isConfirmed ? (
+                    <div className="flex items-center gap-2 text-sm text-chart-2 font-semibold" data-testid="text-confirmed-status">
+                      <CheckCircle2 className="w-4 h-4" />
+                      Price updated — {selectedProductTitle} is now ${analysis.optimalPrice?.toFixed(2)}.
+                    </div>
+                  ) : shopifyStatus?.connected ? (
+                    <button
+                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#96BF48] hover:underline"
+                      onClick={() => setShowConfirmDialog(true)}
+                      data-testid="button-confirm-decision"
+                    >
+                      <SiShopify className="w-3.5 h-3.5" />
+                      Apply this price on Shopify
+                      <ArrowRight className="w-3.5 h-3.5" />
+                    </button>
+                  ) : (
+                    <p className="text-xs text-muted-foreground">
+                      <SiShopify className="w-3 h-3 inline mr-1" />
+                      Link your Shopify store in the sidebar to push prices directly.
+                    </p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {/* Profit simulation chart */}
       {analysis.priceSimulation && analysis.priceSimulation.length > 0 && (
         <Card className="shadow-sm">
-          <CardHeader className="pb-2 pt-5">
-            <div className="flex items-center gap-2">
+          <CardHeader className="pb-3 pt-5">
+            <div className="flex items-center gap-2.5">
               <div className="w-7 h-7 rounded-lg bg-primary/10 flex items-center justify-center">
                 <Activity className="w-3.5 h-3.5 text-primary" />
               </div>
-              <CardTitle className="text-sm font-semibold">Profit at Every Price Point</CardTitle>
+              <div>
+                <CardTitle className="text-sm font-bold">Profit Simulation</CardTitle>
+                <p className="text-[11px] text-muted-foreground">Expected profit at every price point</p>
+              </div>
             </div>
           </CardHeader>
-          <CardContent className="pt-2">
+          <CardContent className="pt-0">
             <div className="h-56" data-testid="chart-profit-simulation">
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={analysis.priceSimulation} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                   <defs>
                     <linearGradient id="profitGradient" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.18} />
+                      <stop offset="5%" stopColor="hsl(var(--primary))" stopOpacity={0.2} />
                       <stop offset="95%" stopColor="hsl(var(--primary))" stopOpacity={0} />
                     </linearGradient>
                   </defs>
@@ -212,10 +310,10 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
                       stroke="hsl(var(--chart-2))"
                       strokeDasharray="4 3"
                       strokeWidth={1.5}
-                      label={{ value: "Best price", position: "top", fontSize: 10, fill: "hsl(var(--chart-2))", fontWeight: 600 }}
+                      label={{ value: "Optimal", position: "top", fontSize: 10, fill: "hsl(var(--chart-2))", fontWeight: 600 }}
                     />
                   )}
-                  <Area type="monotone" dataKey="expectedProfit" stroke="hsl(var(--primary))" fill="url(#profitGradient)" strokeWidth={2} name="Expected Profit" />
+                  <Area type="monotone" dataKey="expectedProfit" stroke="hsl(var(--primary))" fill="url(#profitGradient)" strokeWidth={2} name="Expected Profit" dot={false} activeDot={{ r: 4 }} />
                 </AreaChart>
               </ResponsiveContainer>
             </div>
@@ -223,60 +321,21 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
         </Card>
       )}
 
-      {/* Recommended action */}
-      {analysis.recommendedAction && (
-        <Card className="shadow-sm border-chart-2/20 bg-chart-2/4">
-          <CardContent className="pt-5 pb-5">
-            <div className="flex gap-3">
-              <div className="w-8 h-8 rounded-lg bg-chart-2/15 flex items-center justify-center shrink-0 mt-0.5">
-                <Sparkles className="w-4 h-4 text-chart-2" />
-              </div>
-              <div className="w-full">
-                <p className="text-sm font-bold mb-2">What You Should Do Next</p>
-                <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line" data-testid="text-recommended-action">
-                  {analysis.recommendedAction}
-                </p>
-                <div className="mt-4 pt-3 border-t border-chart-2/15">
-                  {isConfirmed ? (
-                    <div className="flex items-center gap-2 text-sm text-chart-2 font-semibold" data-testid="text-confirmed-status">
-                      <CheckCircle2 className="w-4 h-4" />
-                      Price updated on Shopify — {selectedProductTitle} is now ${analysis.optimalPrice?.toFixed(2)}.
-                    </div>
-                  ) : shopifyStatus?.connected ? (
-                    <button
-                      className="inline-flex items-center gap-1.5 text-sm font-semibold text-[#96BF48] hover:underline"
-                      onClick={() => setShowConfirmDialog(true)}
-                      data-testid="button-confirm-decision"
-                    >
-                      <SiShopify className="w-3.5 h-3.5" />
-                      Apply this price on Shopify
-                      <ArrowRight className="w-3.5 h-3.5" />
-                    </button>
-                  ) : (
-                    <p className="text-xs text-muted-foreground">
-                      <SiShopify className="w-3 h-3 inline mr-1" />
-                      Connect your Shopify store in the sidebar to push prices directly.
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-          </CardContent>
-        </Card>
-      )}
-
-      {/* Competitors chart */}
+      {/* Competitors */}
       {analysis.competitors && analysis.competitors.length > 0 && (
         <Card className="shadow-sm">
-          <CardHeader className="pb-2 pt-5">
-            <div className="flex items-center gap-2">
+          <CardHeader className="pb-3 pt-5">
+            <div className="flex items-center gap-2.5">
               <div className="w-7 h-7 rounded-lg bg-chart-3/10 flex items-center justify-center">
                 <Users className="w-3.5 h-3.5 text-chart-3" />
               </div>
-              <CardTitle className="text-sm font-semibold">Competitor Prices</CardTitle>
+              <div>
+                <CardTitle className="text-sm font-bold">Competitor Prices</CardTitle>
+                <p className="text-[11px] text-muted-foreground">{analysis.competitors.length} competitors found</p>
+              </div>
             </div>
           </CardHeader>
-          <CardContent className="pt-2 space-y-4">
+          <CardContent className="pt-0 space-y-4">
             <div style={{ height: Math.max(180, (analysis.competitors?.length || 0) * 52) }} data-testid="chart-competitors">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={analysis.competitors} margin={{ top: 4, right: 16, left: 0, bottom: 4 }} layout="vertical" barSize={14}>
@@ -320,7 +379,7 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
                     }}
                   />
                   <Tooltip
-                    contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", fontSize: "12px", boxShadow: "var(--shadow-md)" }}
+                    contentStyle={{ backgroundColor: "hsl(var(--card))", border: "1px solid hsl(var(--border))", borderRadius: "8px", fontSize: "12px" }}
                     formatter={(value: number) => [`$${value.toFixed(2)}`, "Price"]}
                   />
                   <Bar dataKey="price" radius={[0, 4, 4, 0]}>
@@ -332,21 +391,21 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
               </ResponsiveContainer>
             </div>
 
-            <div className="divide-y divide-border rounded-lg border">
+            <div className="divide-y divide-border rounded-xl border overflow-hidden">
               {analysis.competitors.map((comp, i) => (
-                <div key={i} className="flex items-center gap-3 px-4 py-2.5 bg-card first:rounded-t-lg last:rounded-b-lg" data-testid={`competitor-row-${i}`}>
+                <div key={i} className="flex items-center gap-3 px-4 py-2.5 bg-card" data-testid={`competitor-row-${i}`}>
                   <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: `hsl(var(--chart-${(i % 5) + 1}))` }} />
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-medium truncate">{comp.name}</p>
+                    <p className="text-xs font-semibold truncate">{comp.name}</p>
                     {(comp.address || comp.distance) && (
-                      <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                      <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
                         <MapPin className="w-2.5 h-2.5 shrink-0" />
                         <span className="truncate">{comp.address}{comp.distance ? ` · ${comp.distance}` : ""}</span>
                       </p>
                     )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
-                    <span className="text-sm font-mono font-semibold">${comp.price.toFixed(2)}</span>
+                    <span className="text-xs font-mono font-bold">${comp.price.toFixed(2)}</span>
                     {comp.discount && <Badge variant="secondary" className="text-[10px]">{comp.discount}</Badge>}
                   </div>
                 </div>
@@ -359,28 +418,30 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
       {/* Local competitors */}
       {analysis.localCompetitors && analysis.localCompetitors.length > 0 && (
         <Card className="shadow-sm">
-          <CardHeader className="pb-2 pt-5">
-            <div className="flex items-center gap-2">
+          <CardHeader className="pb-3 pt-5">
+            <div className="flex items-center gap-2.5">
               <div className="w-7 h-7 rounded-lg bg-orange-500/10 flex items-center justify-center">
                 <MapPin className="w-3.5 h-3.5 text-orange-500" />
               </div>
-              <CardTitle className="text-sm font-semibold">Nearby Competitors</CardTitle>
-              {analysis.businessLocation && (
-                <span className="text-xs text-muted-foreground ml-auto">near {analysis.businessLocation}</span>
-              )}
+              <div>
+                <CardTitle className="text-sm font-bold">Nearby Competitors</CardTitle>
+                {analysis.businessLocation && (
+                  <p className="text-[11px] text-muted-foreground">Near {analysis.businessLocation}</p>
+                )}
+              </div>
             </div>
           </CardHeader>
-          <CardContent className="pt-2">
-            <div className="divide-y divide-border rounded-lg border">
+          <CardContent className="pt-0">
+            <div className="divide-y divide-border rounded-xl border overflow-hidden">
               {analysis.localCompetitors.map((comp, i) => (
-                <div key={i} className="flex items-start gap-3 px-4 py-3 bg-card first:rounded-t-lg last:rounded-b-lg" data-testid={`local-competitor-row-${i}`}>
+                <div key={i} className="flex items-start gap-3 px-4 py-3 bg-card" data-testid={`local-competitor-row-${i}`}>
                   <div className="w-7 h-7 rounded-lg bg-orange-500/8 flex items-center justify-center shrink-0 mt-0.5">
                     <span className="text-[10px] font-bold text-orange-500">{i + 1}</span>
                   </div>
                   <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold">{comp.name}</p>
+                    <p className="text-xs font-bold">{comp.name}</p>
                     {comp.address && (
-                      <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                      <p className="text-[10px] text-muted-foreground flex items-center gap-1 mt-0.5">
                         <MapPin className="w-2.5 h-2.5 shrink-0" />
                         {comp.address}
                       </p>
@@ -391,7 +452,7 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
                     </div>
                   </div>
                   <div className="text-right shrink-0">
-                    {comp.priceRange && <p className="text-sm font-mono font-semibold">{comp.priceRange}</p>}
+                    {comp.priceRange && <p className="text-xs font-mono font-bold">{comp.priceRange}</p>}
                     {comp.distance && <p className="text-[10px] text-muted-foreground mt-0.5">{comp.distance}</p>}
                   </div>
                 </div>
@@ -404,31 +465,32 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
       {/* Demand signals */}
       {analysis.demandSignals && (
         <Card className="shadow-sm">
-          <CardHeader className="pb-2 pt-5">
-            <div className="flex items-center gap-2">
-              <div className="w-7 h-7 rounded-lg bg-chart-2/10 flex items-center justify-center">
-                <Target className="w-3.5 h-3.5 text-chart-2" />
+          <CardHeader className="pb-3 pt-5">
+            <div className="flex items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2.5">
+                <div className="w-7 h-7 rounded-lg bg-chart-2/10 flex items-center justify-center">
+                  <Target className="w-3.5 h-3.5 text-chart-2" />
+                </div>
+                <div>
+                  <CardTitle className="text-sm font-bold">Market Demand</CardTitle>
+                  <p className="text-[11px] text-muted-foreground">Trend, seasonality & search volume</p>
+                </div>
               </div>
-              <CardTitle className="text-sm font-semibold">Market Demand</CardTitle>
               {analysis.demandSignals.trendDirection && (
-                <div className="ml-auto flex items-center gap-1.5">
-                  {trendDir === "up" ? (
-                    <TrendingUp className="w-4 h-4 text-chart-2" />
-                  ) : trendDir === "down" ? (
-                    <TrendingDown className="w-4 h-4 text-destructive" />
-                  ) : (
-                    <Minus className="w-4 h-4 text-muted-foreground" />
-                  )}
-                  <span className={`text-xs font-semibold ${trendDir === "up" ? "text-chart-2" : trendDir === "down" ? "text-destructive" : "text-muted-foreground"}`}>
-                    {trendDir === "up" ? "+" : ""}{analysis.demandSignals.trendPercentage}% trend
-                  </span>
+                <div className={`flex items-center gap-1 px-2 py-1 rounded-lg text-xs font-bold ${
+                  trendDir === "up" ? "bg-chart-2/10 text-chart-2" :
+                  trendDir === "down" ? "bg-destructive/10 text-destructive" :
+                  "bg-muted text-muted-foreground"
+                }`}>
+                  {trendDir === "up" ? <TrendingUp className="w-3 h-3" /> : trendDir === "down" ? <TrendingDown className="w-3 h-3" /> : <Minus className="w-3 h-3" />}
+                  {trendDir === "up" ? "+" : ""}{analysis.demandSignals.trendPercentage}%
                 </div>
               )}
             </div>
           </CardHeader>
-          <CardContent className="pt-2 space-y-3">
+          <CardContent className="pt-0 space-y-3">
             <p className="text-sm text-muted-foreground leading-relaxed">{analysis.demandSignals.trend}</p>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
               <SignalItem label="Seasonality" value={analysis.demandSignals.seasonality} />
               <SignalItem label="Search Volume" value={analysis.demandSignals.searchVolume} />
               <SignalItem label="Price Volatility" value={analysis.demandSignals.priceVolatility} />
@@ -437,18 +499,21 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
         </Card>
       )}
 
-      {/* Customer persona */}
+      {/* Customer Persona */}
       {analysis.customerPersona && (
         <Card className="shadow-sm">
-          <CardHeader className="pb-2 pt-5">
-            <div className="flex items-center gap-2">
+          <CardHeader className="pb-3 pt-5">
+            <div className="flex items-center gap-2.5">
               <div className="w-7 h-7 rounded-lg bg-chart-4/10 flex items-center justify-center">
                 <ShoppingBag className="w-3.5 h-3.5 text-chart-4" />
               </div>
-              <CardTitle className="text-sm font-semibold">Who's Buying This?</CardTitle>
+              <div>
+                <CardTitle className="text-sm font-bold">Who's Buying This?</CardTitle>
+                <p className="text-[11px] text-muted-foreground">Customer profile & price sensitivity</p>
+              </div>
             </div>
           </CardHeader>
-          <CardContent className="pt-2 space-y-3">
+          <CardContent className="pt-0 space-y-3">
             <p className="text-sm text-muted-foreground leading-relaxed" data-testid="text-customer-who">
               {analysis.customerPersona.who}
             </p>
@@ -459,35 +524,41 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
               <PersonaItem icon={<MapPin className="w-3.5 h-3.5 text-chart-3" />} label="Where they shop" value={analysis.customerPersona.whereTheyShop} testId="text-persona-where" />
             </div>
             <Separator />
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
-              <span>Age: <span className="font-semibold text-foreground">{analysis.customerPersona.ageRange}</span></span>
-              <span>
-                Price sensitivity:{" "}
-                <span className={`font-semibold ${
-                  analysis.customerPersona.priceSensitivity === "low" ? "text-chart-2" :
-                  analysis.customerPersona.priceSensitivity === "high" ? "text-destructive" : "text-chart-4"
+            <div className="flex flex-wrap items-center gap-x-5 gap-y-1.5">
+              <div className="flex items-center gap-1.5 text-xs">
+                <span className="text-muted-foreground">Age range:</span>
+                <span className="font-semibold text-foreground">{analysis.customerPersona.ageRange}</span>
+              </div>
+              <div className="flex items-center gap-1.5 text-xs">
+                <span className="text-muted-foreground">Price sensitivity:</span>
+                <span className={`font-bold px-1.5 py-0.5 rounded text-[10px] uppercase tracking-wide ${
+                  analysis.customerPersona.priceSensitivity === "low" ? "bg-chart-2/10 text-chart-2" :
+                  analysis.customerPersona.priceSensitivity === "high" ? "bg-destructive/10 text-destructive" :
+                  "bg-chart-4/10 text-chart-4"
                 }`} data-testid="text-persona-sensitivity">
-                  {analysis.customerPersona.priceSensitivity === "low" ? "Low" :
-                   analysis.customerPersona.priceSensitivity === "high" ? "High" : "Medium"}
+                  {analysis.customerPersona.priceSensitivity}
                 </span>
-              </span>
+              </div>
             </div>
           </CardContent>
         </Card>
       )}
 
-      {/* Internal data */}
+      {/* Internal data summary */}
       {analysis.internalDataSummary && (
         <Card className="shadow-sm">
-          <CardHeader className="pb-2 pt-5">
-            <div className="flex items-center gap-2">
+          <CardHeader className="pb-3 pt-5">
+            <div className="flex items-center gap-2.5">
               <div className="w-7 h-7 rounded-lg bg-muted flex items-center justify-center">
                 <BarChart3 className="w-3.5 h-3.5 text-muted-foreground" />
               </div>
-              <CardTitle className="text-sm font-semibold">From Your Business Data</CardTitle>
+              <div>
+                <CardTitle className="text-sm font-bold">From Your Business Data</CardTitle>
+                <p className="text-[11px] text-muted-foreground">Extracted from uploaded files</p>
+              </div>
             </div>
           </CardHeader>
-          <CardContent className="pt-2">
+          <CardContent className="pt-0">
             <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line" data-testid="text-internal-data">
               {analysis.internalDataSummary}
             </p>
@@ -504,7 +575,7 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
               Update Price on Shopify
             </DialogTitle>
             <DialogDescription>
-              Pick the product to set to <span className="font-semibold text-foreground">${analysis.optimalPrice?.toFixed(2)}</span>
+              Pick the product to set to <span className="font-bold text-foreground">${analysis.optimalPrice?.toFixed(2)}</span>
             </DialogDescription>
           </DialogHeader>
 
@@ -520,7 +591,7 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
               />
             </div>
 
-            <div className="max-h-64 overflow-y-auto rounded-lg border divide-y">
+            <div className="max-h-64 overflow-y-auto rounded-xl border divide-y">
               {productsLoading ? (
                 <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
                   <Loader2 className="w-4 h-4 mr-2 animate-spin" />Loading products…
@@ -536,17 +607,17 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
                       <div
                         key={variant.id}
                         onClick={() => { setSelectedVariantId(variant.id); setSelectedProductTitle(label); }}
-                        className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors ${isSelected ? "bg-primary/10" : "hover:bg-muted/50"}`}
+                        className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors ${isSelected ? "bg-primary/8" : "hover:bg-muted/50"}`}
                         data-testid={`shopify-product-${variant.id}`}
                       >
-                        {product.image && <img src={product.image} alt="" className="w-8 h-8 rounded object-cover shrink-0" />}
+                        {product.image && <img src={product.image} alt="" className="w-8 h-8 rounded-lg object-cover shrink-0" />}
                         <div className="flex-1 min-w-0">
                           <p className="text-sm font-medium truncate">{label}</p>
                           {variant.sku && <p className="text-[10px] text-muted-foreground">SKU: {variant.sku}</p>}
                         </div>
                         <div className="text-right shrink-0">
-                          <p className="text-sm font-mono font-semibold">${variant.price}</p>
-                          <p className="text-[10px] text-chart-2 font-medium">→ ${analysis.optimalPrice?.toFixed(2)}</p>
+                          <p className="text-sm font-mono font-bold">${variant.price}</p>
+                          <p className="text-[10px] text-chart-2 font-semibold">→ ${analysis.optimalPrice?.toFixed(2)}</p>
                         </div>
                         {isSelected && <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />}
                       </div>
@@ -564,11 +635,9 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
               onClick={() => updatePriceMutation.mutate()}
               data-testid="button-apply-confirm"
             >
-              {updatePriceMutation.isPending ? (
-                <><Loader2 className="w-4 h-4 animate-spin" />Updating…</>
-              ) : (
-                <><Tag className="w-4 h-4" />Update to ${analysis.optimalPrice?.toFixed(2)}</>
-              )}
+              {updatePriceMutation.isPending
+                ? <><Loader2 className="w-4 h-4 animate-spin" />Updating…</>
+                : <><Tag className="w-4 h-4" />Update to ${analysis.optimalPrice?.toFixed(2)}</>}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -577,12 +646,46 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
   );
 }
 
+function KPICard({
+  label, value, icon, accent, testId, sub, highlight,
+}: {
+  label: string;
+  value: string;
+  icon: React.ReactNode;
+  accent: "primary" | "chart-2" | "chart-3" | "chart-4" | "muted" | "destructive";
+  testId: string;
+  sub?: string;
+  highlight?: boolean;
+}) {
+  const accentMap: Record<string, string> = {
+    primary: "bg-primary/8 border-primary/15 [&_.icon-wrap]:bg-primary/12 [&_.icon-color]:text-primary [&_.val]:text-primary",
+    "chart-2": "bg-chart-2/6 border-chart-2/15 [&_.icon-wrap]:bg-chart-2/12 [&_.icon-color]:text-chart-2 [&_.val]:text-chart-2",
+    "chart-3": "bg-chart-3/6 border-chart-3/15 [&_.icon-wrap]:bg-chart-3/12 [&_.icon-color]:text-chart-3 [&_.val]:text-chart-3",
+    "chart-4": "bg-chart-4/6 border-chart-4/15 [&_.icon-wrap]:bg-chart-4/12 [&_.icon-color]:text-chart-4 [&_.val]:text-chart-4",
+    muted: "bg-card border-border [&_.icon-wrap]:bg-muted [&_.icon-color]:text-muted-foreground [&_.val]:text-foreground",
+    destructive: "bg-destructive/5 border-destructive/15 [&_.icon-wrap]:bg-destructive/10 [&_.icon-color]:text-destructive [&_.val]:text-destructive",
+  };
+
+  return (
+    <div className={`flex flex-col gap-2 p-3.5 rounded-xl border ${accentMap[accent]} ${highlight ? "ring-1 ring-primary/20" : ""}`} data-testid={testId}>
+      <div className="flex items-center justify-between">
+        <span className="text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">{label}</span>
+        <div className="icon-wrap w-6 h-6 rounded-md flex items-center justify-center">
+          <span className="icon-color">{icon}</span>
+        </div>
+      </div>
+      <p className="val text-xl font-bold tracking-tight leading-none">{value}</p>
+      {sub && <p className="text-[10px] text-muted-foreground leading-none">{sub}</p>}
+    </div>
+  );
+}
+
 function PersonaItem({ icon, label, value, testId }: { icon: React.ReactNode; label: string; value: string; testId: string }) {
   return (
-    <div className="flex gap-2.5 p-3 rounded-lg bg-muted/40">
+    <div className="flex gap-2.5 p-3 rounded-lg bg-muted/40 border border-transparent">
       <div className="mt-0.5 shrink-0">{icon}</div>
       <div>
-        <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-0.5">{label}</p>
+        <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-0.5">{label}</p>
         <p className="text-xs leading-relaxed" data-testid={testId}>{value}</p>
       </div>
     </div>
@@ -591,8 +694,8 @@ function PersonaItem({ icon, label, value, testId }: { icon: React.ReactNode; la
 
 function SignalItem({ label, value }: { label: string; value: string }) {
   return (
-    <div className="p-3 rounded-lg bg-muted/40">
-      <p className="text-[10px] font-semibold uppercase tracking-wide text-muted-foreground mb-0.5">{label}</p>
+    <div className="p-3 rounded-lg bg-muted/40 border border-transparent">
+      <p className="text-[10px] font-bold uppercase tracking-wide text-muted-foreground mb-1">{label}</p>
       <p className="text-xs leading-relaxed">{value}</p>
     </div>
   );

@@ -5,7 +5,7 @@ import { AnalysisProgress } from "@/components/analysis-progress";
 import { AppSidebar } from "@/components/app-sidebar";
 import { SidebarInset, SidebarTrigger } from "@/components/ui/sidebar";
 import type { Analysis } from "@shared/schema";
-import { TrendingUp, Search, BarChart3, Lightbulb, AlertTriangle } from "lucide-react";
+import { AlertTriangle, ArrowRight, BarChart3, Globe, Lightbulb, MapPin, RefreshCw, TrendingUp, Zap } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 
@@ -53,11 +53,13 @@ export default function Home() {
                 {activeAnalysis.productName || activeAnalysis.productInput}
               </span>
               {activeAnalysis.optimalPrice && (
-                <span className="text-xs text-muted-foreground font-mono">
-                  → ${activeAnalysis.optimalPrice.toFixed(2)}
+                <span className="text-xs text-muted-foreground font-mono bg-muted px-1.5 py-0.5 rounded">
+                  ${activeAnalysis.optimalPrice.toFixed(2)}
                 </span>
               )}
             </div>
+          ) : isAnalyzing ? (
+            <span className="text-sm text-muted-foreground">Analyzing…</span>
           ) : (
             <span className="text-sm text-muted-foreground">AI Pricing Consultant</span>
           )}
@@ -76,25 +78,7 @@ export default function Home() {
               <AnalysisReport analysis={activeAnalysis} />
             </div>
           ) : activeAnalysis && activeAnalysis.status === "failed" ? (
-            <div className="flex items-center justify-center min-h-full p-6">
-              <div className="text-center max-w-sm">
-                <div className="w-12 h-12 rounded-xl bg-destructive/10 flex items-center justify-center mx-auto mb-4">
-                  <AlertTriangle className="w-5 h-5 text-destructive" />
-                </div>
-                <h3 className="text-base font-semibold mb-1.5">Analysis failed</h3>
-                <p className="text-sm text-muted-foreground">
-                  Something went wrong. Try again with a different product URL or name.
-                </p>
-                <Button
-                  variant="outline"
-                  size="sm"
-                  className="mt-4"
-                  onClick={() => setActiveAnalysisId(null)}
-                >
-                  Start over
-                </Button>
-              </div>
-            </div>
+            <FailedState onReset={() => setActiveAnalysisId(null)} />
           ) : (
             <EmptyState />
           )}
@@ -104,45 +88,167 @@ export default function Home() {
   );
 }
 
-function EmptyState() {
+function FailedState({ onReset }: { onReset: () => void }) {
   return (
-    <div className="flex flex-col items-center justify-center min-h-full px-8 py-16 text-center">
-      <div className="w-16 h-16 rounded-2xl bg-primary/10 flex items-center justify-center mb-6 shadow-sm">
-        <TrendingUp className="w-7 h-7 text-primary" />
-      </div>
-      <h2 className="text-2xl font-bold tracking-tight mb-2" data-testid="text-empty-title">
-        Ready to find your best price?
-      </h2>
-      <p className="text-muted-foreground text-sm max-w-xs mb-10 leading-relaxed" data-testid="text-empty-description">
-        Enter a product name, URL, or describe your local business in the panel on the left. Your full pricing report will appear here.
-      </p>
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 w-full max-w-lg">
-        <FeatureCard
-          icon={<Search className="w-4 h-4 text-primary" />}
-          title="Real Competitor Prices"
-          description="See exactly what others charge and where you stand"
-        />
-        <FeatureCard
-          icon={<BarChart3 className="w-4 h-4 text-chart-2" />}
-          title="Profit Simulation"
-          description="See your profit at every price point before you decide"
-        />
-        <FeatureCard
-          icon={<Lightbulb className="w-4 h-4 text-chart-4" />}
-          title="Plain-English Action"
-          description="A clear next step you can act on today"
-        />
+    <div className="flex items-center justify-center min-h-full p-6">
+      <div className="text-center max-w-sm">
+        <div className="w-14 h-14 rounded-2xl bg-destructive/8 flex items-center justify-center mx-auto mb-4 border border-destructive/15">
+          <AlertTriangle className="w-6 h-6 text-destructive" />
+        </div>
+        <h3 className="text-base font-bold mb-1.5">Analysis failed</h3>
+        <p className="text-sm text-muted-foreground leading-relaxed mb-5">
+          Something went wrong during research. Try again with a clearer product name or different URL.
+        </p>
+        <Button variant="outline" size="sm" onClick={onReset} className="gap-2">
+          <RefreshCw className="w-3.5 h-3.5" />
+          Start over
+        </Button>
       </div>
     </div>
   );
 }
 
-function FeatureCard({ icon, title, description }: { icon: ReactNode; title: string; description: string }) {
+function EmptyState() {
   return (
-    <div className="flex flex-col items-center gap-2 p-4 rounded-xl border bg-card text-center shadow-sm">
-      <div className="w-8 h-8 rounded-lg bg-muted flex items-center justify-center">{icon}</div>
-      <p className="text-sm font-semibold">{title}</p>
-      <p className="text-xs text-muted-foreground leading-relaxed">{description}</p>
+    <div className="flex flex-col items-center justify-center min-h-full px-8 py-12 text-center">
+
+      {/* Illustration */}
+      <div className="relative mb-8">
+        <div className="w-28 h-28 rounded-3xl bg-gradient-to-br from-primary/10 to-primary/5 border border-primary/15 flex items-center justify-center shadow-sm mx-auto">
+          <TrendingUp className="w-12 h-12 text-primary/70" />
+        </div>
+        {/* Floating accent dots */}
+        <div className="absolute -top-2 -right-2 w-5 h-5 rounded-full bg-chart-2/20 border border-chart-2/30" />
+        <div className="absolute -bottom-1 -left-3 w-3.5 h-3.5 rounded-full bg-primary/20 border border-primary/30" />
+        <div className="absolute top-2 -left-4 w-2.5 h-2.5 rounded-full bg-chart-4/30" />
+      </div>
+
+      <h2 className="text-2xl font-bold tracking-tight mb-2.5" data-testid="text-empty-title">
+        Find your perfect price
+      </h2>
+      <p className="text-muted-foreground text-sm max-w-xs mb-10 leading-relaxed" data-testid="text-empty-description">
+        Kanos researches competitors, demand signals, and market positioning to give you a clear, data-backed price recommendation.
+      </p>
+
+      {/* How it works steps */}
+      <div className="w-full max-w-lg mb-10">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-4">How it works</p>
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+          <HowStep
+            number="1"
+            icon={<Globe className="w-4 h-4" />}
+            title="Describe your product"
+            description="Paste a URL or type a product name. For local businesses, add your location."
+            color="primary"
+          />
+          <HowStep
+            number="2"
+            icon={<BarChart3 className="w-4 h-4" />}
+            title="AI researches pricing"
+            description="Kanos scans competitors, market trends, and demand signals in ~60 seconds."
+            color="chart-3"
+          />
+          <HowStep
+            number="3"
+            icon={<Lightbulb className="w-4 h-4" />}
+            title="Get your action plan"
+            description="A clear price recommendation with profit simulation and plain-English next steps."
+            color="chart-2"
+          />
+        </div>
+
+        {/* Connector arrow between steps — desktop only */}
+        <div className="hidden sm:flex items-center justify-center gap-0 mt-3">
+          <div className="flex-1 h-px bg-border mx-6" />
+        </div>
+      </div>
+
+      {/* What you get section */}
+      <div className="w-full max-w-md">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground mb-3">What's in every report</p>
+        <div className="grid grid-cols-2 gap-2">
+          {[
+            { icon: <BarChart3 className="w-3.5 h-3.5 text-primary" />, label: "Competitor price table" },
+            { icon: <TrendingUp className="w-3.5 h-3.5 text-chart-2" />, label: "Profit simulation chart" },
+            { icon: <MapPin className="w-3.5 h-3.5 text-orange-500" />, label: "Nearby competitors" },
+            { icon: <Lightbulb className="w-3.5 h-3.5 text-chart-4" />, label: "Key market insight" },
+            { icon: <Zap className="w-3.5 h-3.5 text-chart-3" />, label: "Customer persona" },
+            { icon: <ArrowRight className="w-3.5 h-3.5 text-muted-foreground" />, label: "Action steps" },
+          ].map((item, i) => (
+            <div
+              key={i}
+              className="flex items-center gap-2.5 px-3 py-2.5 rounded-lg border bg-card text-left"
+              data-testid={`feature-item-${i}`}
+            >
+              <div className="w-6 h-6 rounded-md bg-muted flex items-center justify-center shrink-0">
+                {item.icon}
+              </div>
+              <p className="text-xs font-medium text-foreground/80">{item.label}</p>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      {/* Arrow pointing left to form */}
+      <div className="mt-8 flex items-center gap-2 text-xs text-muted-foreground">
+        <div className="flex items-center gap-1.5 bg-muted/60 rounded-full px-3 py-1.5 border">
+          <ArrowRight className="w-3 h-3 rotate-180" />
+          <span>Fill in the form on the left to start</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function HowStep({
+  number,
+  icon,
+  title,
+  description,
+  color,
+}: {
+  number: string;
+  icon: ReactNode;
+  title: string;
+  description: string;
+  color: "primary" | "chart-2" | "chart-3";
+}) {
+  const colorMap = {
+    primary: {
+      bg: "bg-primary/8 border-primary/15",
+      iconBg: "bg-primary/12",
+      iconColor: "text-primary",
+      numBg: "bg-primary text-primary-foreground",
+    },
+    "chart-2": {
+      bg: "bg-chart-2/5 border-chart-2/15",
+      iconBg: "bg-chart-2/12",
+      iconColor: "text-chart-2",
+      numBg: "bg-chart-2 text-white",
+    },
+    "chart-3": {
+      bg: "bg-chart-3/5 border-chart-3/15",
+      iconBg: "bg-chart-3/12",
+      iconColor: "text-chart-3",
+      numBg: "bg-chart-3 text-white",
+    },
+  };
+  const c = colorMap[color];
+
+  return (
+    <div className={`relative flex flex-col gap-3 p-4 rounded-xl border ${c.bg} text-left`}>
+      <div className="flex items-start gap-3">
+        <div className={`w-8 h-8 rounded-lg ${c.iconBg} flex items-center justify-center shrink-0`}>
+          <span className={c.iconColor}>{icon}</span>
+        </div>
+        <div className={`w-5 h-5 rounded-full ${c.numBg} flex items-center justify-center text-[10px] font-bold shrink-0 ml-auto`}>
+          {number}
+        </div>
+      </div>
+      <div>
+        <p className="text-xs font-bold text-foreground mb-1">{title}</p>
+        <p className="text-[11px] text-muted-foreground leading-relaxed">{description}</p>
+      </div>
     </div>
   );
 }
