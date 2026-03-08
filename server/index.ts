@@ -38,6 +38,13 @@ declare global {
   }
 }
 
+app.use((req, _res, next) => {
+  if (req.path.includes("/auth/")) {
+    console.log(`[AUTH] ${req.method} ${req.path} host=${req.headers.host} proto=${req.protocol} x-forwarded-proto=${req.headers["x-forwarded-proto"]}`);
+  }
+  next();
+});
+
 app.use(
   express.json({
     limit: "50mb",
@@ -91,6 +98,8 @@ if (process.env.GOOGLE_OAUTH_CLIENT_ID && process.env.GOOGLE_OAUTH_CLIENT_SECRET
       ? `https://${process.env.REPLIT_DEV_DOMAIN}/api/auth/google/callback`
       : "http://localhost:5000/api/auth/google/callback")
     : "https://www.kanos.ai/api/auth/google/callback";
+
+  console.log(`[AUTH] Google OAuth callbackURL: ${callbackURL} (NODE_ENV=${process.env.NODE_ENV})`);
 
   passport.use(
     new GoogleStrategy(
