@@ -18,18 +18,18 @@ const STEPS = [
           {store ? `${store}.myshopify.com/admin` : "your-store.myshopify.com/admin"}
         </span>
         {" "}→ <span className="font-semibold text-foreground">Settings</span>{" "}
-        → <span className="font-semibold text-foreground">Apps and sales channels</span>
+        → click <span className="font-semibold text-foreground">Apps</span>{" "}
+        (not "Sales channels")
       </p>
     ),
   },
   {
-    label: 'Click "Develop apps"',
+    label: 'Click "Develop apps", then "Create an app"',
     detail: () => (
       <p className="text-[11px] text-muted-foreground leading-snug">
-        Scroll to the bottom of that page. Click{" "}
-        <span className="font-semibold text-foreground">Develop apps</span>, then{" "}
-        <span className="font-semibold text-foreground">Create an app</span>.
-        Name it anything (e.g. "Kanos").
+        On the Apps page, scroll to the bottom and click{" "}
+        <span className="font-semibold text-foreground">Develop apps</span>.
+        Then click <span className="font-semibold text-foreground">Create an app</span> and name it anything (e.g. "Kanos").
       </p>
     ),
   },
