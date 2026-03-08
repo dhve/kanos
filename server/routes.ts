@@ -1,7 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
-import { openai } from "./openai";
+import { openai, replicAI } from "./openai";
 import type { CompetitorData, DemandSignal, PriceSimulationPoint } from "@shared/schema";
 import multer from "multer";
 
@@ -159,10 +159,9 @@ Be realistic and data-driven. If the input is a URL, analyze what the product li
     await storage.updateAnalysis(analysisId, { status: "analyzing_market" });
     
     const response = await openai.chat.completions.create({
-      model: "gpt-5.2",
+      model: "auto",
       messages: [{ role: "user", content: competitorPrompt }],
       response_format: { type: "json_object" },
-      max_completion_tokens: 8192,
     });
 
     const content = response.choices[0]?.message?.content;
@@ -211,7 +210,7 @@ async function extractInternalData(files: Express.Multer.File[]): Promise<string
     } else if (["jpg", "jpeg", "png", "gif", "webp"].includes(ext)) {
       try {
         const base64 = file.buffer.toString("base64");
-        const visionResponse = await openai.chat.completions.create({
+        const visionResponse = await replicAI.chat.completions.create({
           model: "gpt-5.2",
           messages: [{
             role: "user",
@@ -239,12 +238,11 @@ async function extractInternalData(files: Express.Multer.File[]): Promise<string
 
   try {
     const extractResponse = await openai.chat.completions.create({
-      model: "gpt-5.2",
+      model: "auto",
       messages: [{
         role: "user",
         content: `Extract and summarize all business-relevant data from these files. Focus on: pricing data, sales volumes, revenue, costs, margins, marketing positioning, target demographics, and any other business intelligence.\n\n${summaries.join("\n\n---\n\n")}`,
       }],
-      max_completion_tokens: 4096,
     });
     return extractResponse.choices[0]?.message?.content || summaries.join("\n");
   } catch {

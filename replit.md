@@ -7,7 +7,7 @@ An AI-powered pricing optimization tool for small businesses. Users paste a prod
 - **Frontend**: React + TypeScript with Vite, Tailwind CSS, shadcn/ui components
 - **Backend**: Express.js with TypeScript
 - **Database**: PostgreSQL via Drizzle ORM
-- **AI**: OpenAI via Replit AI Integrations (gpt-5.2 for analysis)
+- **AI**: MiniMax M2.5 via Compute Community endpoint (primary analysis), Replit AI Integrations OpenAI (vision fallback for image uploads)
 - **Charts**: Recharts for profit simulation and competitor comparison
 - **File Upload**: Multer for handling multi-file uploads
 
@@ -51,5 +51,7 @@ shared/
 
 ## Environment
 - DATABASE_URL: PostgreSQL connection
-- AI_INTEGRATIONS_OPENAI_API_KEY / AI_INTEGRATIONS_OPENAI_BASE_URL: Replit AI Integrations
+- COMPUTE_COMMUNITY_API_KEY: API key for MiniMax M2.5 model on Compute Community
+- COMPUTE_COMMUNITY_BASE_URL: Endpoint URL (https://computecommunity.com/sundai-server/v1)
+- AI_INTEGRATIONS_OPENAI_API_KEY / AI_INTEGRATIONS_OPENAI_BASE_URL: Replit AI Integrations (used for vision/image tasks)
 - SESSION_SECRET: Session management
