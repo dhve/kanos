@@ -1,27 +1,31 @@
 # Kanos - AI Pricing Consultant
 
 ## Overview
-An AI-powered pricing optimization tool for small businesses. Users paste a product URL or name, optionally upload internal business data, and receive a comprehensive pricing recommendation report within minutes. Includes Shopify integration for direct price updates and scheduled monitoring for continuous autonomous re-analysis.
+An AI-powered pricing optimization tool for small businesses. Users paste a product URL or name, optionally upload internal business data, and receive a comprehensive pricing recommendation report within minutes. Supports both **online/e-commerce** and **in-person/local** businesses with location-aware competitor analysis. Includes Shopify integration for direct price updates and scheduled monitoring for continuous autonomous re-analysis.
 
 ## Architecture
 - **Frontend**: React + TypeScript with Vite, Tailwind CSS, shadcn/ui components
 - **Backend**: Express.js with TypeScript
 - **Database**: PostgreSQL via Drizzle ORM
-- **AI**: Replit AI Integrations (`gpt-5.2` via `replicAI` client) for all text analysis and image vision
+- **AI**: Replit AI Integrations (`gpt-5.2` via `replicAI` client) for all text analysis, image vision, market research, and local competitor analysis
 - **Charts**: Recharts for profit simulation and competitor comparison
 - **File Upload**: Multer for handling multi-file uploads
 - **Shopify**: Direct integration with Shopify Admin REST API (2024-01) for real price updates
 - **Scheduler**: Background interval-based scheduler for recurring analyses
+- **Web Research**: Multi-step autonomous AI pipeline with URL page fetching and deep market/local research
 
 ## Key Features
-- Minimal input: just a product URL or name
+- Minimal input: just a product URL, name, or business description
+- **Business type selection**: Online (e-commerce) or In-Person (local/physical business)
+- **Location-aware analysis**: For in-person businesses, enter a city/neighborhood and get nearby competitor data with real addresses, distances, ratings
+- Multi-step autonomous AI research pipeline (page fetching, market research, local research, final analysis)
 - Optional internal data upload (Excel, CSV, PDF, Word, PowerPoint, images)
 - AI-powered competitor discovery and market analysis
 - Customer persona generation
 - Profit simulation with optimal price calculation
 - Comprehensive one-page pricing report
 - Analysis history with previous reports
-- **Scheduled monitoring**: Set products to be re-analyzed daily, weekly, or monthly — acts as an autonomous agent that keeps pricing data fresh
+- **Scheduled monitoring**: Set products to be re-analyzed daily, weekly, or monthly
 - **Shopify integration**: Connect your store, pick a product, and push the recommended price directly
 
 ## Project Structure
@@ -29,9 +33,9 @@ An AI-powered pricing optimization tool for small businesses. Users paste a prod
 client/src/
   pages/home.tsx              - Main single-page app
   components/
-    analysis-form.tsx         - Product input + file upload form with run-once vs monitor toggle
-    analysis-progress.tsx     - Real-time analysis progress indicator
-    analysis-report.tsx       - Full pricing report with charts + Shopify price push
+    analysis-form.tsx         - Product input with business type, location, run-once/monitor toggle
+    analysis-progress.tsx     - Real-time analysis progress (shows web research + local research steps)
+    analysis-report.tsx       - Full pricing report with charts, local competitors, Shopify price push
     analysis-history.tsx      - Sidebar list of past analyses
     schedule-list.tsx         - Active monitors list with pause/resume/delete
     shopify-connect.tsx       - Shopify store connection panel (token-based)
@@ -40,6 +44,7 @@ server/
   routes.ts                  - API routes + AI analysis logic + Shopify + schedule endpoints
   storage.ts                 - Database CRUD operations
   scheduler.ts               - Background scheduler for recurring analyses
+  web-research.ts            - Autonomous web research: URL fetching, deep market research, local competitor research
   openai.ts                  - OpenAI client setup
   shopify.ts                 - Shopify Admin API helpers (test connection, list products, update price)
   db.ts                      - Database connection
@@ -49,19 +54,19 @@ shared/
 ```
 
 ## Data Model
-- `analyses` table: stores product input, analysis results (competitors, demand signals, price simulation, customer persona, optimal price, recommendations), and status
+- `analyses` table: stores product input, business type, business location, analysis results (competitors, local competitors, demand signals, price simulation, customer persona, optimal price, recommendations, web research summary), and status
 - `scheduled_analyses` table: stores scheduled monitoring jobs (product input, frequency, next run time, enabled/disabled, last analysis id)
 - `shopify_settings` table: stores Shopify store credentials (store name, access token, shop domain)
 
 ## API Endpoints
 - `GET /api/analyses` - List all analyses
 - `GET /api/analyses/:id` - Get single analysis
-- `POST /api/analyses` - Create new analysis (multipart form data)
+- `POST /api/analyses` - Create new analysis (multipart form data with optional businessType, businessLocation)
 - `DELETE /api/analyses/:id` - Delete analysis
 - `GET /api/analyses/:id/stream` - SSE stream for analysis progress
 - `GET /api/schedules` - List all scheduled monitors
 - `POST /api/schedules` - Create a new scheduled monitor (productInput + frequency)
-- `PATCH /api/schedules/:id` - Toggle enabled/disabled
+- `PATCH /api/schedules/:id` - Toggle enabled/disabled (requires `{ enabled: boolean }`)
 - `DELETE /api/schedules/:id` - Delete a scheduled monitor
 - `GET /api/shopify/status` - Check if Shopify is connected
 - `POST /api/shopify/connect` - Connect Shopify store (store name + access token)
@@ -69,20 +74,22 @@ shared/
 - `GET /api/shopify/products` - List Shopify products (optional ?search= query)
 - `POST /api/shopify/update-price` - Update a product variant's price on Shopify
 
+## Analysis Pipeline (Multi-step)
+1. **Extract internal data** (if files uploaded) — uses vision AI for images, text extraction for docs
+2. **Deep market research** — if URL, fetches actual page content; uses AI to research real competitors, pricing, market data
+3. **Local competitor research** (if in-person with location) — AI researches nearby businesses with addresses, distances, ratings
+4. **Final analysis** — comprehensive AI prompt combining all gathered data to produce structured pricing report
+
 ## Environment
 - DATABASE_URL: PostgreSQL connection
 - SESSION_SECRET: Session management
 - AI Integrations: Replit-managed OpenAI-compatible endpoint (gpt-5.2)
-- SHOPIFY_API_KEY: Shopify app API key (for OAuth login flow)
-- SHOPIFY_API_SECRET: Shopify app API secret (for OAuth login flow)
-
-## Shopify Integration
-- **Token-based flow** (primary): User enters store name + Admin API access token from a Shopify custom app. Simple paste-and-connect.
-- **OAuth flow** (available if configured): User enters store name → clicks connect → redirects to Shopify OAuth. Requires SHOPIFY_API_KEY, SHOPIFY_API_SECRET, and correct App URL / redirect URL configuration in Shopify Dev Dashboard.
-- Required Shopify API scopes: `read_products`, `write_products`
+- SHOPIFY_API_KEY: Shopify app API key
+- SHOPIFY_API_SECRET: Shopify app API secret
 
 ## Notes
 - `apiRequest(method, url, data)` — note parameter order
 - Do NOT use `temperature` with gpt-5+ models
 - Schema changes require `npm run db:push`
 - The scheduler runs every 60 seconds checking for due scheduled analyses
+- Analysis pipeline makes 2-3 AI calls for online, 3-4 for in-person businesses

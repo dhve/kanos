@@ -24,9 +24,9 @@ export default function Home() {
     setIsAnalyzing(true);
   };
 
-  const handleAnalysisComplete = () => {
+  const handleAnalysisComplete = async () => {
+    await refetch();
     setIsAnalyzing(false);
-    refetch();
   };
 
   const handleSelectAnalysis = (id: number) => {

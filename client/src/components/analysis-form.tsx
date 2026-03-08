@@ -3,7 +3,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { Search, Upload, X, FileText, Image, FileSpreadsheet, Loader2, Sparkles, Clock, Zap } from "lucide-react";
+import { Search, Upload, X, FileText, Image, FileSpreadsheet, Loader2, Sparkles, Clock, Zap, Globe, MapPin, Store } from "lucide-react";
 import { apiRequest, queryClient } from "@/lib/queryClient";
 
 interface AnalysisFormProps {
@@ -12,6 +12,7 @@ interface AnalysisFormProps {
 
 type Mode = "once" | "monitor";
 type Frequency = "daily" | "weekly" | "monthly";
+type BusinessType = "online" | "in_person";
 
 export function AnalysisForm({ onAnalysisCreated }: AnalysisFormProps) {
   const [productInput, setProductInput] = useState("");
@@ -19,6 +20,8 @@ export function AnalysisForm({ onAnalysisCreated }: AnalysisFormProps) {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [mode, setMode] = useState<Mode>("once");
   const [frequency, setFrequency] = useState<Frequency>("weekly");
+  const [businessType, setBusinessType] = useState<BusinessType>("online");
+  const [businessLocation, setBusinessLocation] = useState("");
   const fileInputRef = useRef<HTMLInputElement>(null);
   const { toast } = useToast();
 
@@ -46,10 +49,19 @@ export function AnalysisForm({ onAnalysisCreated }: AnalysisFormProps) {
       return;
     }
 
+    if (businessType === "in_person" && !businessLocation.trim()) {
+      toast({ title: "Location required", description: "Enter your business location for local analysis", variant: "destructive" });
+      return;
+    }
+
     setIsSubmitting(true);
     try {
       const formData = new FormData();
       formData.append("productInput", productInput.trim());
+      formData.append("businessType", businessType);
+      if (businessType === "in_person" && businessLocation.trim()) {
+        formData.append("businessLocation", businessLocation.trim());
+      }
       files.forEach((file) => formData.append("files", file));
 
       const res = await fetch("/api/analyses", { method: "POST", body: formData });
@@ -71,12 +83,13 @@ export function AnalysisForm({ onAnalysisCreated }: AnalysisFormProps) {
           description: `Running first analysis now. Will re-run ${frequency} automatically.`,
         });
       } else {
-        toast({ title: "Analysis started", description: "AI is working on your pricing report…" });
+        toast({ title: "Analysis started", description: "AI is researching the web and building your report..." });
       }
 
       setProductInput("");
       setFiles([]);
       setMode("once");
+      setBusinessLocation("");
     } catch (error: any) {
       toast({ title: "Error", description: error.message, variant: "destructive" });
     } finally {
@@ -84,27 +97,81 @@ export function AnalysisForm({ onAnalysisCreated }: AnalysisFormProps) {
     }
   };
 
+  const placeholderText = businessType === "in_person"
+    ? "e.g. Coffee shop, Hair salon, Pizza restaurant..."
+    : "e.g. Handmade soy candle or amazon.com/dp/...";
+
   return (
     <Card className="overflow-hidden">
       <div className="px-5 pt-5 pb-1">
         <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground mb-1">New Analysis</p>
-        <h2 className="text-base font-bold">Analyze a product</h2>
-        <p className="text-xs text-muted-foreground mt-0.5">Paste a URL or type a product name to get started.</p>
+        <h2 className="text-base font-bold">Analyze a product or business</h2>
+        <p className="text-xs text-muted-foreground mt-0.5">Paste a URL, type a product name, or describe your local business.</p>
       </div>
       <CardContent className="pt-4 pb-5 px-5">
-        <form onSubmit={handleSubmit} className="space-y-4">
+        <form onSubmit={handleSubmit} className="space-y-3">
+          <div className="grid grid-cols-2 gap-2">
+            <button
+              type="button"
+              onClick={() => setBusinessType("online")}
+              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left transition-all ${
+                businessType === "online"
+                  ? "border-blue-500 bg-blue-500/5 ring-1 ring-blue-500/20"
+                  : "border-border hover:border-muted-foreground/30"
+              }`}
+              data-testid="button-type-online"
+            >
+              <Globe className={`w-4 h-4 shrink-0 ${businessType === "online" ? "text-blue-500" : "text-muted-foreground"}`} />
+              <div>
+                <p className={`text-xs font-semibold ${businessType === "online" ? "text-foreground" : "text-muted-foreground"}`}>Online</p>
+                <p className="text-[10px] text-muted-foreground">E-commerce / Web</p>
+              </div>
+            </button>
+            <button
+              type="button"
+              onClick={() => setBusinessType("in_person")}
+              className={`flex items-center gap-2 rounded-lg border px-3 py-2 text-left transition-all ${
+                businessType === "in_person"
+                  ? "border-orange-500 bg-orange-500/5 ring-1 ring-orange-500/20"
+                  : "border-border hover:border-muted-foreground/30"
+              }`}
+              data-testid="button-type-inperson"
+            >
+              <Store className={`w-4 h-4 shrink-0 ${businessType === "in_person" ? "text-orange-500" : "text-muted-foreground"}`} />
+              <div>
+                <p className={`text-xs font-semibold ${businessType === "in_person" ? "text-foreground" : "text-muted-foreground"}`}>In-Person</p>
+                <p className="text-[10px] text-muted-foreground">Local / Physical</p>
+              </div>
+            </button>
+          </div>
+
           <div className="relative">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
             <Input
               id="product-input"
               data-testid="input-product"
-              placeholder="e.g. Handmade soy candle or amazon.com/dp/..."
+              placeholder={placeholderText}
               value={productInput}
               onChange={(e) => setProductInput(e.target.value)}
               className="pl-9 text-sm"
               disabled={isSubmitting}
             />
           </div>
+
+          {businessType === "in_person" && (
+            <div className="relative">
+              <MapPin className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-orange-500 pointer-events-none" />
+              <Input
+                id="location-input"
+                data-testid="input-location"
+                placeholder="City, neighborhood, or address (e.g. Brooklyn, NY)"
+                value={businessLocation}
+                onChange={(e) => setBusinessLocation(e.target.value)}
+                className="pl-9 text-sm border-orange-500/30 focus:border-orange-500"
+                disabled={isSubmitting}
+              />
+            </div>
+          )}
 
           <div className="grid grid-cols-2 gap-2">
             <button

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Card, CardContent } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
-import { Search, Database, TrendingUp, BarChart3, CheckCircle2, Loader2 } from "lucide-react";
+import { Database, TrendingUp, BarChart3, CheckCircle2, Loader2, Globe, MapPin } from "lucide-react";
 
 interface AnalysisProgressProps {
   analysisId: number;
@@ -10,9 +10,10 @@ interface AnalysisProgressProps {
 
 const stages = [
   { key: "pending", label: "Initializing analysis", icon: Loader2, progress: 5 },
-  { key: "extracting_data", label: "Reading your business data", icon: Database, progress: 20 },
-  { key: "discovering_competitors", label: "Finding competitors & prices", icon: Search, progress: 45 },
-  { key: "analyzing_market", label: "Analyzing market & demand signals", icon: TrendingUp, progress: 72 },
+  { key: "extracting_data", label: "Reading your business data", icon: Database, progress: 15 },
+  { key: "researching_market", label: "Researching market & competitors", icon: Globe, progress: 35 },
+  { key: "researching_local", label: "Finding nearby competitors", icon: MapPin, progress: 50 },
+  { key: "analyzing_market", label: "AI building your pricing report", icon: TrendingUp, progress: 75 },
   { key: "completed", label: "Report ready", icon: CheckCircle2, progress: 100 },
   { key: "failed", label: "Analysis failed", icon: Loader2, progress: 0 },
 ];

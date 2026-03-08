@@ -115,7 +115,13 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
       {/* Report header */}
       <div className="flex items-start justify-between gap-4 flex-wrap">
         <div>
-          <div className="flex items-center gap-2 mb-1">
+          <div className="flex items-center gap-2 mb-1 flex-wrap">
+            {analysis.businessType === "in_person" && (
+              <Badge variant="outline" className="text-[10px] uppercase tracking-wide font-semibold border-orange-500/30 text-orange-600" data-testid="badge-business-type">
+                <MapPin className="w-3 h-3 mr-1" />
+                Local Business
+              </Badge>
+            )}
             {analysis.marketPosition && (
               <Badge variant="secondary" className="text-[10px] uppercase tracking-wide font-semibold" data-testid="badge-market-position">
                 {analysis.marketPosition}
@@ -130,6 +136,12 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
           <h2 className="text-2xl font-bold tracking-tight" data-testid="text-report-title">
             {analysis.productName || analysis.productInput}
           </h2>
+          {analysis.businessLocation && (
+            <p className="text-sm text-muted-foreground mt-0.5 flex items-center gap-1" data-testid="text-business-location">
+              <MapPin className="w-3.5 h-3.5 text-orange-500" />
+              {analysis.businessLocation}
+            </p>
+          )}
         </div>
       </div>
 
@@ -320,20 +332,82 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
               {analysis.competitors.map((comp, i) => (
                 <div
                   key={i}
-                  className="flex items-center justify-between gap-2 text-sm px-4 py-2.5 bg-card"
+                  className="text-sm px-4 py-2.5 bg-card"
                   data-testid={`competitor-row-${i}`}
                 >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span
-                      className="w-2.5 h-2.5 rounded-full shrink-0"
-                      style={{ backgroundColor: `hsl(var(--chart-${(i % 5) + 1}))` }}
-                    />
-                    <span className="font-medium truncate">{comp.name}</span>
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span
+                        className="w-2.5 h-2.5 rounded-full shrink-0"
+                        style={{ backgroundColor: `hsl(var(--chart-${(i % 5) + 1}))` }}
+                      />
+                      <span className="font-medium truncate">{comp.name}</span>
+                    </div>
+                    <div className="flex items-center gap-2 shrink-0">
+                      <span className="font-mono font-semibold">${comp.price.toFixed(2)}</span>
+                      {comp.discount && (
+                        <Badge variant="secondary" className="text-[10px]">{comp.discount}</Badge>
+                      )}
+                    </div>
                   </div>
-                  <div className="flex items-center gap-2 shrink-0">
-                    <span className="font-mono font-semibold">${comp.price.toFixed(2)}</span>
-                    {comp.discount && (
-                      <Badge variant="secondary" className="text-[10px]">{comp.discount}</Badge>
+                  {(comp.address || comp.distance) && (
+                    <div className="flex items-center gap-2 mt-1 ml-4.5 text-xs text-muted-foreground">
+                      <MapPin className="w-3 h-3 shrink-0" />
+                      <span className="truncate">{comp.address}{comp.distance ? ` (${comp.distance})` : ""}</span>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      {/* Local competitors (in-person businesses) */}
+      {analysis.localCompetitors && analysis.localCompetitors.length > 0 && (
+        <Card>
+          <CardHeader className="pb-2 pt-5">
+            <div className="flex items-center gap-2">
+              <div className="w-7 h-7 rounded-lg bg-orange-500/10 flex items-center justify-center">
+                <MapPin className="w-3.5 h-3.5 text-orange-500" />
+              </div>
+              <CardTitle className="text-sm font-semibold">Nearby Competitors</CardTitle>
+              {analysis.businessLocation && (
+                <span className="text-xs text-muted-foreground ml-auto">near {analysis.businessLocation}</span>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent className="pt-2">
+            <div className="divide-y divide-border rounded-lg border overflow-hidden">
+              {analysis.localCompetitors.map((comp, i) => (
+                <div
+                  key={i}
+                  className="px-4 py-3 bg-card"
+                  data-testid={`local-competitor-row-${i}`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-sm font-semibold truncate">{comp.name}</p>
+                      <p className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
+                        <MapPin className="w-3 h-3 shrink-0" />
+                        {comp.address}
+                      </p>
+                    </div>
+                    <div className="text-right shrink-0">
+                      {comp.priceRange && (
+                        <span className="text-sm font-mono font-semibold">{comp.priceRange}</span>
+                      )}
+                      {comp.distance && (
+                        <p className="text-[10px] text-muted-foreground mt-0.5">{comp.distance}</p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2 mt-1.5">
+                    {comp.rating && (
+                      <Badge variant="secondary" className="text-[10px]">{comp.rating}</Badge>
+                    )}
+                    {comp.type && (
+                      <Badge variant="outline" className="text-[10px]">{comp.type}</Badge>
                     )}
                   </div>
                 </div>

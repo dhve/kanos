@@ -2,11 +2,12 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { openai, replicAI } from "./openai";
-import type { CompetitorData, CustomerPersona, DemandSignal, PriceSimulationPoint } from "@shared/schema";
+import type { CompetitorData, CustomerPersona, DemandSignal, LocalCompetitor, PriceSimulationPoint } from "@shared/schema";
 import multer from "multer";
 import { testShopifyConnection, listShopifyProducts, updateShopifyVariantPrice, isOAuthConfigured, buildOAuthUrl, generateNonce, exchangeCodeForToken } from "./shopify";
 import { z } from "zod";
 import { registerRunAnalysis, startScheduler, computeNextRun } from "./scheduler";
+import { deepResearch, fetchProductPage, extractPageData } from "./web-research";
 
 const shopifyConnectSchema = z.object({
   storeName: z.string().min(1, "Store name is required"),
@@ -60,7 +61,7 @@ export async function registerRoutes(
 
   app.post("/api/analyses", upload.array("files", 10), async (req, res) => {
     try {
-      const { productInput } = req.body;
+      const { productInput, businessType, businessLocation } = req.body;
       if (!productInput || !productInput.trim()) {
         return res.status(400).json({ message: "Product URL or name is required" });
       }
@@ -70,13 +71,18 @@ export async function registerRoutes(
 
       const analysis = await storage.createAnalysis({
         productInput: productInput.trim(),
+        businessType: businessType || "online",
+        businessLocation: businessLocation?.trim() || null,
         status: "analyzing",
         hasInternalData: hasFiles ? 1 : 0,
       });
 
       res.json(analysis);
 
-      runAnalysis(analysis.id, productInput.trim(), files || []).catch(err => {
+      runAnalysis(analysis.id, productInput.trim(), files || [], {
+        businessType: businessType || "online",
+        businessLocation: businessLocation?.trim() || null,
+      }).catch(err => {
         console.error("Analysis failed:", err);
         storage.updateAnalysis(analysis.id, { status: "failed" });
       });
@@ -344,8 +350,16 @@ export async function registerRoutes(
   return httpServer;
 }
 
-async function runAnalysis(analysisId: number, productInput: string, files: Express.Multer.File[]) {
+interface AnalysisOptions {
+  businessType?: "online" | "in_person";
+  businessLocation?: string | null;
+}
+
+async function runAnalysis(analysisId: number, productInput: string, files: Express.Multer.File[], options: AnalysisOptions = {}) {
+  const { businessType = "online", businessLocation = null } = options;
   let internalDataContext = "";
+  let webResearchContext = "";
+  let localResearchContext = "";
   
   if (files.length > 0) {
     await storage.updateAnalysis(analysisId, { status: "extracting_data" });
@@ -353,58 +367,102 @@ async function runAnalysis(analysisId: number, productInput: string, files: Expr
     await storage.updateAnalysis(analysisId, { internalDataSummary: internalDataContext });
   }
 
-  await storage.updateAnalysis(analysisId, { status: "discovering_competitors" });
+  await storage.updateAnalysis(analysisId, { status: "researching_market" });
 
-  const competitorPrompt = `You are a pricing advisor helping small business owners understand their product's market position. Use plain, everyday language — avoid jargon. Write as if explaining to a friend who runs a small shop, not to a finance professional.
+  try {
+    const research = await deepResearch(productInput, businessType as "online" | "in_person", businessLocation);
+    webResearchContext = research.webSummary;
+    localResearchContext = research.localSummary;
+    if (webResearchContext) {
+      await storage.updateAnalysis(analysisId, { webResearchSummary: webResearchContext });
+    }
+    if (localResearchContext) {
+      await storage.updateAnalysis(analysisId, { status: "researching_local" });
+    }
+  } catch (err) {
+    console.error("[Analysis] Research failed, continuing with AI knowledge:", err);
+  }
 
-Product: ${productInput}
-${internalDataContext ? `\nBusiness data provided by the owner:\n${internalDataContext}` : ""}
+  await storage.updateAnalysis(analysisId, { status: "analyzing_market" });
+
+  const isInPerson = businessType === "in_person";
+  const locationContext = isInPerson && businessLocation
+    ? `\nBusiness Location: ${businessLocation}\nThis is a LOCAL/IN-PERSON business. Focus on local market dynamics, foot traffic, neighborhood demographics, and nearby competitors.`
+    : "";
+
+  const localCompetitorInstruction = isInPerson
+    ? `
+  "localCompetitors": [
+    {"name": "Nearby Business Name", "address": "123 Main St, City", "distance": "0.3 miles", "priceRange": "$15-$25", "rating": "4.5/5", "type": "Direct competitor"},
+    ... (3-8 nearby competitors with real addresses and distances)
+  ],`
+    : "";
+
+  const localCompetitorNote = isInPerson
+    ? `\nFor the localCompetitors array: find REAL nearby businesses that compete with this product/service in ${businessLocation}. Include their actual addresses, approximate distances, price ranges, and ratings. Think about what a customer walking around that area would see as alternatives.`
+    : "";
+
+  const competitorPrompt = `You are an autonomous AI pricing strategist — think of yourself as a tireless research analyst who leaves no stone unturned. Your job is to give small business owners the most accurate, actionable pricing intelligence possible.
+
+Product/Business: ${productInput}
+Business Type: ${isInPerson ? "In-Person / Local Business" : "Online / E-commerce"}${locationContext}
+
+${webResearchContext ? `\n=== LIVE WEB RESEARCH DATA ===\nThe following data was gathered from real-time web research. Use this as your PRIMARY source for competitor prices, market data, and trends. Cross-reference and validate:\n\n${webResearchContext}\n=== END WEB RESEARCH ===` : ""}
+
+${localResearchContext ? `\n=== LOCAL COMPETITOR RESEARCH ===\nThe following data was gathered about nearby competitors and local market:\n\n${localResearchContext}\n=== END LOCAL RESEARCH ===` : ""}
+
+${internalDataContext ? `\n=== BUSINESS OWNER'S INTERNAL DATA ===\n${internalDataContext}\n=== END INTERNAL DATA ===` : ""}
+
+IMPORTANT INSTRUCTIONS:
+- Use the web research data above as your PRIMARY source. These are REAL prices and REAL competitors found online.
+- If web research found specific competitor prices, use those exact numbers — don't make up different ones.
+- For in-person businesses, consider local factors: rent costs in the area, foot traffic, local demographics, seasonal tourism, etc.
+- Be brutally honest. If the price is too high or too low, say so clearly.
+- Think step by step: first understand the product, then the market, then the competition, then calculate optimal pricing.${localCompetitorNote}
 
 Return a JSON object with this exact structure:
 {
-  "productName": "cleaned product name",
-  "productCategory": "product category",
+  "productName": "cleaned product/business name",
+  "productCategory": "category",
   "currentPrice": estimated current price as number or null,
   "competitors": [
-    {"name": "Competitor Name", "price": 23.99, "discount": "10% off", "availability": "In Stock"},
-    ... (3-5 competitors)
-  ],
+    {"name": "Real Competitor Name", "price": 23.99, "discount": "10% off if any", "availability": "In Stock"${isInPerson ? ', "address": "Real address if known", "distance": "X miles away"' : ""}},
+    ... (3-6 competitors — use REAL ones from research data when available)
+  ],${localCompetitorInstruction}
   "customerPersona": {
-    "who": "1-2 plain sentences describing the typical buyer — e.g. 'Most buyers are working parents who want a fast, healthy breakfast option for their kids.'",
+    "who": "1-2 plain sentences describing the typical buyer${isInPerson ? " — including where they live, how they discover this business" : ""}",
     "ageRange": "e.g. '25–45 years old'",
-    "whyTheyBuy": "The main reason they choose this product — in simple terms, e.g. 'They want to save time without sacrificing quality.'",
-    "whatTheyCareMost": "The one thing that matters most to them when deciding to buy — e.g. 'Value for money and reliability.'",
-    "typicalBudget": "What they're usually willing to spend — e.g. 'Around $20–$35 per purchase.'",
-    "whereTheyShop": "Where they typically find and buy products like this — e.g. 'Amazon, local stores, or Instagram shops.'",
-    "priceSensitivity": "low" or "medium" or "high" (how much the price affects their decision)
+    "whyTheyBuy": "The main reason they choose this product",
+    "whatTheyCareMost": "The one thing that matters most when deciding to buy",
+    "typicalBudget": "What they're usually willing to spend",
+    "whereTheyShop": "${isInPerson ? "Where else they shop locally — mention specific nearby stores or areas" : "Where they typically find and buy products like this online"}",
+    "priceSensitivity": "low" or "medium" or "high"
   },
   "demandSignals": {
-    "trend": "Is demand going up, down, or staying flat? Plain explanation of why — e.g. 'More people are searching for this lately, driven by a rise in home cooking.'",
+    "trend": "Is demand going up, down, or staying flat? Plain explanation with real data points from the research.",
     "trendDirection": "up" or "down" or "stable",
     "trendPercentage": number (e.g. 18 for 18%),
-    "seasonality": "When does this sell best and worst during the year? e.g. 'Sales peak in November and December. Summer months tend to be slower.'",
-    "searchVolume": "How often are people searching for this online? e.g. 'A lot — about 50,000 searches per month and growing.'",
-    "priceVolatility": "Do prices change often in this market? e.g. 'Prices are fairly stable. Competitors rarely change their pricing more than once a quarter.'"
+    "seasonality": "When does this sell best and worst?${isInPerson ? " Include local events, tourist seasons, weather impacts." : ""}",
+    "searchVolume": "How much interest exists — reference actual search data or review counts if available from research.",
+    "priceVolatility": "Do prices change often in this market? Reference actual price changes seen in research."
   },
-  "marketAverage": average market price as number,
+  "marketAverage": average market price as number (calculated from REAL competitor prices found in research),
   "priceSimulation": [
-    {"price": 15, "expectedDemand": 100, "expectedRevenue": 1500, "expectedProfit": 450},
-    ... (8-10 price points from low to high)
+    {"price": X, "expectedDemand": Y, "expectedRevenue": Z, "expectedProfit": W},
+    ... (8-10 price points from low to high, with realistic demand curves)
   ],
   "optimalPrice": recommended optimal price as number,
   "marketPosition": "Premium" or "Mid-range" or "Budget" or "Slightly Premium" etc.,
-  "revenueImpact": "+X%" revenue change from moving to the optimal price,
-  "profitImpact": "+X%" profit change from moving to the optimal price,
-  "summary": "2-3 plain sentences summing up where this product sits in the market and what the owner should know. No jargon. Write like a knowledgeable friend giving advice.",
-  "keyInsight": "The single most important thing the owner should understand about their pricing — in one or two simple sentences.",
-  "recommendedAction": "Step-by-step actions the owner should take. Be specific and practical. Use simple language."
+  "revenueImpact": "+X%" or "-X%" revenue change from moving to optimal price,
+  "profitImpact": "+X%" or "-X%" profit change from moving to optimal price,
+  "summary": "2-3 sentences. Be specific — reference actual competitors and prices from the research. ${isInPerson ? "Include relevant local context." : ""}",
+  "keyInsight": "The single most important thing the owner should understand — backed by data.",
+  "recommendedAction": "Step-by-step actions. Be specific and practical.${isInPerson ? " Include local-specific advice like signage, local marketing, or neighborhood partnerships." : ""}"
 }
 
-Use realistic, data-driven numbers. If the input is a URL, figure out what the product is. Make sure the price simulation clearly shows where profit is highest. Keep all text fields simple and easy to read.`;
+Use the real data from web research whenever available. Make the price simulation realistic with clear profit peaks. Keep language simple and direct.`;
 
   try {
-    await storage.updateAnalysis(analysisId, { status: "analyzing_market" });
-
     const response = await replicAI.chat.completions.create({
       model: "gpt-5.2",
       messages: [{ role: "user", content: competitorPrompt }],
@@ -430,6 +488,7 @@ Use realistic, data-driven numbers. If the input is a URL, figure out what the p
       keyInsight: result.keyInsight,
       recommendedAction: result.recommendedAction,
       competitors: result.competitors as CompetitorData[],
+      localCompetitors: result.localCompetitors as LocalCompetitor[] || null,
       demandSignals: result.demandSignals as DemandSignal,
       priceSimulation: result.priceSimulation as PriceSimulationPoint[],
       customerPersona: result.customerPersona as CustomerPersona,

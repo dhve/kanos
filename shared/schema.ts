@@ -8,6 +8,8 @@ export const analyses = pgTable("analyses", {
   productInput: text("product_input").notNull(),
   productName: text("product_name"),
   productCategory: text("product_category"),
+  businessType: text("business_type").$type<"online" | "in_person">(),
+  businessLocation: text("business_location"),
   status: text("status").notNull().default("pending"),
   currentPrice: real("current_price"),
   optimalPrice: real("optimal_price"),
@@ -19,9 +21,11 @@ export const analyses = pgTable("analyses", {
   keyInsight: text("key_insight"),
   recommendedAction: text("recommended_action"),
   competitors: jsonb("competitors").$type<CompetitorData[]>(),
+  localCompetitors: jsonb("local_competitors").$type<LocalCompetitor[]>(),
   demandSignals: jsonb("demand_signals").$type<DemandSignal>(),
   priceSimulation: jsonb("price_simulation").$type<PriceSimulationPoint[]>(),
   customerPersona: jsonb("customer_persona").$type<CustomerPersona>(),
+  webResearchSummary: text("web_research_summary"),
   internalDataSummary: text("internal_data_summary"),
   hasInternalData: integer("has_internal_data").default(0),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
@@ -74,6 +78,17 @@ export interface CompetitorData {
   discount?: string;
   availability?: string;
   url?: string;
+  address?: string;
+  distance?: string;
+}
+
+export interface LocalCompetitor {
+  name: string;
+  address: string;
+  distance?: string;
+  priceRange?: string;
+  rating?: string;
+  type?: string;
 }
 
 export interface DemandSignal {
