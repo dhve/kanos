@@ -21,6 +21,7 @@ export const analyses = pgTable("analyses", {
   competitors: jsonb("competitors").$type<CompetitorData[]>(),
   demandSignals: jsonb("demand_signals").$type<DemandSignal>(),
   priceSimulation: jsonb("price_simulation").$type<PriceSimulationPoint[]>(),
+  customerPersona: jsonb("customer_persona").$type<CustomerPersona>(),
   internalDataSummary: text("internal_data_summary"),
   hasInternalData: integer("has_internal_data").default(0),
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
@@ -56,4 +57,14 @@ export interface PriceSimulationPoint {
   expectedDemand: number;
   expectedRevenue: number;
   expectedProfit: number;
+}
+
+export interface CustomerPersona {
+  who: string;
+  ageRange: string;
+  whyTheyBuy: string;
+  whatTheyCareMost: string;
+  typicalBudget: string;
+  whereTheyShop: string;
+  priceSensitivity: "low" | "medium" | "high";
 }

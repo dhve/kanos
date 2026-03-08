@@ -13,6 +13,11 @@ import {
   Users,
   Activity,
   ShieldCheck,
+  ShoppingBag,
+  Heart,
+  MapPin,
+  Wallet,
+  Zap,
 } from "lucide-react";
 import {
   AreaChart,
@@ -99,7 +104,7 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
                 <BarChart3 className="w-5 h-5 text-chart-2" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Revenue Impact</p>
+                <p className="text-xs text-muted-foreground">More Sales You Could Make</p>
                 <p className="text-lg font-bold text-chart-2" data-testid="text-revenue-impact">
                   {analysis.revenueImpact}
                 </p>
@@ -114,7 +119,7 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
                 <DollarSign className="w-5 h-5 text-chart-1" />
               </div>
               <div>
-                <p className="text-xs text-muted-foreground">Profit Impact</p>
+                <p className="text-xs text-muted-foreground">More Profit You'd Keep</p>
                 <p className="text-lg font-bold text-chart-1" data-testid="text-profit-impact">
                   {analysis.profitImpact}
                 </p>
@@ -129,7 +134,7 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
               <Activity className="w-4 h-4" />
-              Profit Simulation
+              What Happens If You Change Your Price?
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -192,7 +197,7 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
               <Users className="w-4 h-4" />
-              Competitor Prices
+              What Others Are Charging
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -248,12 +253,77 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
         </Card>
       )}
 
+      {analysis.customerPersona && (
+        <Card>
+          <CardHeader className="pb-2">
+            <CardTitle className="text-base flex items-center gap-2">
+              <Users className="w-4 h-4" />
+              Who's Buying This?
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-muted-foreground leading-relaxed mb-4" data-testid="text-customer-who">
+              {analysis.customerPersona.who}
+            </p>
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <PersonaItem
+                icon={<Heart className="w-3.5 h-3.5 text-chart-4" />}
+                label="Why they buy"
+                value={analysis.customerPersona.whyTheyBuy}
+                testId="text-persona-why"
+              />
+              <PersonaItem
+                icon={<Zap className="w-3.5 h-3.5 text-chart-1" />}
+                label="What matters most"
+                value={analysis.customerPersona.whatTheyCareMost}
+                testId="text-persona-cares"
+              />
+              <PersonaItem
+                icon={<Wallet className="w-3.5 h-3.5 text-chart-2" />}
+                label="Their usual budget"
+                value={analysis.customerPersona.typicalBudget}
+                testId="text-persona-budget"
+              />
+              <PersonaItem
+                icon={<MapPin className="w-3.5 h-3.5 text-chart-3" />}
+                label="Where they shop"
+                value={analysis.customerPersona.whereTheyShop}
+                testId="text-persona-where"
+              />
+            </div>
+            <div className="mt-3 flex items-center gap-2">
+              <ShoppingBag className="w-3.5 h-3.5 text-muted-foreground" />
+              <span className="text-xs text-muted-foreground">
+                Age range: <span className="font-medium text-foreground">{analysis.customerPersona.ageRange}</span>
+              </span>
+              <span className="text-muted-foreground mx-1">·</span>
+              <span className="text-xs text-muted-foreground">
+                Price sensitivity:{" "}
+                <span className={`font-medium ${
+                  analysis.customerPersona.priceSensitivity === "low"
+                    ? "text-chart-2"
+                    : analysis.customerPersona.priceSensitivity === "high"
+                    ? "text-destructive"
+                    : "text-chart-4"
+                }`} data-testid="text-persona-sensitivity">
+                  {analysis.customerPersona.priceSensitivity === "low"
+                    ? "Low — price doesn't stop them"
+                    : analysis.customerPersona.priceSensitivity === "high"
+                    ? "High — price is a big factor"
+                    : "Medium — price matters but isn't everything"}
+                </span>
+              </span>
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
       {analysis.demandSignals && (
         <Card>
           <CardHeader className="pb-2">
             <CardTitle className="text-base flex items-center gap-2">
               <Target className="w-4 h-4" />
-              Market Demand Signals
+              Is Demand Growing?
             </CardTitle>
           </CardHeader>
           <CardContent>
@@ -266,15 +336,15 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
                 badgeVariant={analysis.demandSignals.trendDirection === "up" ? "default" : "secondary"}
               />
               <SignalItem
-                label="Seasonality"
+                label="Best & Worst Times to Sell"
                 value={analysis.demandSignals.seasonality}
               />
               <SignalItem
-                label="Search Volume"
+                label="How Many People Search for This"
                 value={analysis.demandSignals.searchVolume}
               />
               <SignalItem
-                label="Price Volatility"
+                label="How Often Prices Change"
                 value={analysis.demandSignals.priceVolatility}
               />
             </div>
@@ -288,7 +358,7 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
             <div className="flex gap-3">
               <Lightbulb className="w-5 h-5 text-chart-4 shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-semibold mb-1">Key Insight</p>
+                <p className="text-sm font-semibold mb-1">The Most Important Thing to Know</p>
                 <p className="text-sm text-muted-foreground leading-relaxed" data-testid="text-key-insight">
                   {analysis.keyInsight}
                 </p>
@@ -304,7 +374,7 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
             <div className="flex gap-3">
               <ArrowRight className="w-5 h-5 text-chart-2 shrink-0 mt-0.5" />
               <div>
-                <p className="text-sm font-semibold mb-1">Recommended Action</p>
+                <p className="text-sm font-semibold mb-1">What You Should Do Next</p>
                 <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line" data-testid="text-recommended-action">
                   {analysis.recommendedAction}
                 </p>
@@ -317,7 +387,7 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
       {analysis.internalDataSummary && (
         <Card>
           <CardHeader className="pb-2">
-            <CardTitle className="text-base">Internal Data Analysis</CardTitle>
+            <CardTitle className="text-base">From Your Business Data</CardTitle>
           </CardHeader>
           <CardContent>
             <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line" data-testid="text-internal-data">
@@ -367,6 +437,28 @@ function SignalItem({
         {badge && <Badge variant={badgeVariant || "default"} className="text-[10px] ml-auto">{badge}</Badge>}
       </div>
       <p className="text-xs text-muted-foreground leading-relaxed">{value}</p>
+    </div>
+  );
+}
+
+function PersonaItem({
+  icon,
+  label,
+  value,
+  testId,
+}: {
+  icon: React.ReactNode;
+  label: string;
+  value: string;
+  testId: string;
+}) {
+  return (
+    <div className="p-3 rounded-md bg-muted/30">
+      <div className="flex items-center gap-1.5 mb-1">
+        {icon}
+        <span className="text-xs font-semibold">{label}</span>
+      </div>
+      <p className="text-xs text-muted-foreground leading-relaxed" data-testid={testId}>{value}</p>
     </div>
   );
 }

@@ -2,7 +2,7 @@ import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { storage } from "./storage";
 import { openai, replicAI } from "./openai";
-import type { CompetitorData, DemandSignal, PriceSimulationPoint } from "@shared/schema";
+import type { CompetitorData, CustomerPersona, DemandSignal, PriceSimulationPoint } from "@shared/schema";
 import multer from "multer";
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
@@ -117,10 +117,10 @@ async function runAnalysis(analysisId: number, productInput: string, files: Expr
 
   await storage.updateAnalysis(analysisId, { status: "discovering_competitors" });
 
-  const competitorPrompt = `You are a market research AI. Analyze this product and provide competitor intelligence.
+  const competitorPrompt = `You are a pricing advisor helping small business owners understand their product's market position. Use plain, everyday language — avoid jargon. Write as if explaining to a friend who runs a small shop, not to a finance professional.
 
 Product: ${productInput}
-${internalDataContext ? `\nInternal business data:\n${internalDataContext}` : ""}
+${internalDataContext ? `\nBusiness data provided by the owner:\n${internalDataContext}` : ""}
 
 Return a JSON object with this exact structure:
 {
@@ -131,13 +131,22 @@ Return a JSON object with this exact structure:
     {"name": "Competitor Name", "price": 23.99, "discount": "10% off", "availability": "In Stock"},
     ... (3-5 competitors)
   ],
+  "customerPersona": {
+    "who": "1-2 plain sentences describing the typical buyer — e.g. 'Most buyers are working parents who want a fast, healthy breakfast option for their kids.'",
+    "ageRange": "e.g. '25–45 years old'",
+    "whyTheyBuy": "The main reason they choose this product — in simple terms, e.g. 'They want to save time without sacrificing quality.'",
+    "whatTheyCareMost": "The one thing that matters most to them when deciding to buy — e.g. 'Value for money and reliability.'",
+    "typicalBudget": "What they're usually willing to spend — e.g. 'Around $20–$35 per purchase.'",
+    "whereTheyShop": "Where they typically find and buy products like this — e.g. 'Amazon, local stores, or Instagram shops.'",
+    "priceSensitivity": "low" or "medium" or "high" (how much the price affects their decision)
+  },
   "demandSignals": {
-    "trend": "description of demand trend",
+    "trend": "Is demand going up, down, or staying flat? Plain explanation of why — e.g. 'More people are searching for this lately, driven by a rise in home cooking.'",
     "trendDirection": "up" or "down" or "stable",
     "trendPercentage": number (e.g. 18 for 18%),
-    "seasonality": "description of seasonal patterns",
-    "searchVolume": "high/medium/low with context",
-    "priceVolatility": "description of price stability"
+    "seasonality": "When does this sell best and worst during the year? e.g. 'Sales peak in November and December. Summer months tend to be slower.'",
+    "searchVolume": "How often are people searching for this online? e.g. 'A lot — about 50,000 searches per month and growing.'",
+    "priceVolatility": "Do prices change often in this market? e.g. 'Prices are fairly stable. Competitors rarely change their pricing more than once a quarter.'"
   },
   "marketAverage": average market price as number,
   "priceSimulation": [
@@ -146,14 +155,14 @@ Return a JSON object with this exact structure:
   ],
   "optimalPrice": recommended optimal price as number,
   "marketPosition": "Premium" or "Mid-range" or "Budget" or "Slightly Premium" etc.,
-  "revenueImpact": "+X%" revenue change,
-  "profitImpact": "+X%" profit change,
-  "summary": "2-3 sentence executive summary of the pricing situation",
-  "keyInsight": "1-2 sentence key strategic insight",
-  "recommendedAction": "Clear action steps for the business owner"
+  "revenueImpact": "+X%" revenue change from moving to the optimal price,
+  "profitImpact": "+X%" profit change from moving to the optimal price,
+  "summary": "2-3 plain sentences summing up where this product sits in the market and what the owner should know. No jargon. Write like a knowledgeable friend giving advice.",
+  "keyInsight": "The single most important thing the owner should understand about their pricing — in one or two simple sentences.",
+  "recommendedAction": "Step-by-step actions the owner should take. Be specific and practical. Use simple language."
 }
 
-Be realistic and data-driven. If the input is a URL, analyze what the product likely is. Generate plausible competitor data based on market knowledge. Make the price simulation show a clear profit-maximizing sweet spot.`;
+Use realistic, data-driven numbers. If the input is a URL, figure out what the product is. Make sure the price simulation clearly shows where profit is highest. Keep all text fields simple and easy to read.`;
 
   try {
     await storage.updateAnalysis(analysisId, { status: "analyzing_market" });
@@ -185,6 +194,7 @@ Be realistic and data-driven. If the input is a URL, analyze what the product li
       competitors: result.competitors as CompetitorData[],
       demandSignals: result.demandSignals as DemandSignal,
       priceSimulation: result.priceSimulation as PriceSimulationPoint[],
+      customerPersona: result.customerPersona as CustomerPersona,
     });
   } catch (error) {
     console.error("AI analysis failed:", error);
