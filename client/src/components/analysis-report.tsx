@@ -1,7 +1,9 @@
 import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import {
   Dialog,
   DialogContent,
@@ -10,7 +12,9 @@ import {
   DialogDescription,
   DialogFooter,
 } from "@/components/ui/dialog";
-import type { Analysis } from "@shared/schema";
+import type { Analysis, ShopifyProduct } from "@shared/schema";
+import { apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
 import {
   TrendingUp,
   TrendingDown,
@@ -19,7 +23,6 @@ import {
   Target,
   BarChart3,
   Lightbulb,
-  ArrowRight,
   Users,
   Activity,
   ShieldCheck,
@@ -28,12 +31,14 @@ import {
   MapPin,
   Wallet,
   Zap,
-  Store,
   Tag,
   CheckCircle2,
   ExternalLink,
   Sparkles,
+  Search,
+  Loader2,
 } from "lucide-react";
+import { SiShopify } from "react-icons/si";
 import {
   AreaChart,
   Area,
@@ -55,6 +60,46 @@ interface AnalysisReportProps {
 export function AnalysisReport({ analysis }: AnalysisReportProps) {
   const [showConfirmDialog, setShowConfirmDialog] = useState(false);
   const [isConfirmed, setIsConfirmed] = useState(false);
+  const [productSearch, setProductSearch] = useState("");
+  const [selectedVariantId, setSelectedVariantId] = useState<number | null>(null);
+  const [selectedProductTitle, setSelectedProductTitle] = useState("");
+  const { toast } = useToast();
+
+  const { data: shopifyStatus } = useQuery<{ connected: boolean; storeName?: string }>({
+    queryKey: ["/api/shopify/status"],
+  });
+
+  const { data: shopifyProducts, isLoading: productsLoading, refetch: refetchProducts } = useQuery<ShopifyProduct[]>({
+    queryKey: ["/api/shopify/products", productSearch],
+    queryFn: async () => {
+      const url = productSearch
+        ? `/api/shopify/products?search=${encodeURIComponent(productSearch)}`
+        : "/api/shopify/products";
+      const res = await fetch(url);
+      if (!res.ok) throw new Error("Failed to fetch products");
+      return res.json();
+    },
+    enabled: showConfirmDialog && !!shopifyStatus?.connected,
+  });
+
+  const updatePriceMutation = useMutation({
+    mutationFn: async () => {
+      if (!selectedVariantId || !analysis.optimalPrice) throw new Error("Select a product first");
+      const res = await apiRequest("POST", "/api/shopify/update-price", {
+        variantId: selectedVariantId,
+        price: analysis.optimalPrice.toFixed(2),
+      });
+      return res.json();
+    },
+    onSuccess: () => {
+      setIsConfirmed(true);
+      setShowConfirmDialog(false);
+      toast({ title: "Price updated on Shopify", description: `${selectedProductTitle} is now $${analysis.optimalPrice?.toFixed(2)}` });
+    },
+    onError: (err: any) => {
+      toast({ title: "Failed to update price", description: err.message, variant: "destructive" });
+    },
+  });
 
   const trendIcon =
     analysis.demandSignals?.trendDirection === "up" ? (
@@ -420,17 +465,22 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
                 {isConfirmed ? (
                   <div className="flex items-center gap-2 text-sm text-chart-2 font-semibold" data-testid="text-confirmed-status">
                     <CheckCircle2 className="w-4 h-4" />
-                    Decision confirmed — your Amazon listing update is on its way.
+                    Price updated on Shopify — {selectedProductTitle} is now ${analysis.optimalPrice?.toFixed(2)}.
                   </div>
-                ) : (
+                ) : shopifyStatus?.connected ? (
                   <button
-                    className="flex items-center gap-1.5 text-sm text-chart-2 font-semibold hover:underline"
+                    className="inline-flex items-center gap-2 text-sm font-semibold text-[#96BF48] hover:underline"
                     onClick={() => setShowConfirmDialog(true)}
                     data-testid="button-confirm-decision"
                   >
-                    <ExternalLink className="w-3.5 h-3.5" />
-                    Apply this recommendation automatically
+                    <SiShopify className="w-3.5 h-3.5" />
+                    Apply this price on Shopify now
                   </button>
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    <SiShopify className="w-3 h-3 inline mr-1" />
+                    Connect your Shopify store in the sidebar to push prices directly.
+                  </p>
                 )}
               </div>
             </div>
@@ -438,51 +488,96 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
         </div>
       )}
 
-      {/* Confirm dialog */}
-      <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
-        <DialogContent className="max-w-md" data-testid="dialog-confirm">
+      {/* Shopify product picker dialog */}
+      <Dialog open={showConfirmDialog} onOpenChange={(open) => { setShowConfirmDialog(open); if (!open) { setSelectedVariantId(null); setProductSearch(""); } }}>
+        <DialogContent className="max-w-lg" data-testid="dialog-confirm">
           <DialogHeader>
-            <DialogTitle>Apply This Recommendation</DialogTitle>
+            <DialogTitle className="flex items-center gap-2">
+              <SiShopify className="w-5 h-5 text-[#96BF48]" />
+              Update Price on Shopify
+            </DialogTitle>
             <DialogDescription>
-              Here's exactly what will happen automatically if you confirm:
+              Pick the product to set to <span className="font-semibold text-foreground">${analysis.optimalPrice?.toFixed(2)}</span>
             </DialogDescription>
           </DialogHeader>
-          <div className="space-y-3 py-2">
-            <div className="flex items-start gap-3 p-3 rounded-lg bg-muted/40">
-              <div className="w-8 h-8 rounded-lg bg-chart-2/15 flex items-center justify-center shrink-0">
-                <Store className="w-4 h-4 text-chart-2" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold">Step 1 — Connect your Amazon store</p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  We'll link to your Amazon Seller account so we can update prices on your behalf.
-                </p>
-              </div>
+
+          <div className="space-y-3">
+            <div className="relative">
+              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground pointer-events-none" />
+              <Input
+                placeholder="Search your Shopify products…"
+                value={productSearch}
+                onChange={(e) => setProductSearch(e.target.value)}
+                className="pl-9 text-sm"
+                data-testid="input-shopify-product-search"
+              />
             </div>
-            <div className="flex items-start gap-3 p-3 rounded-lg bg-muted/40">
-              <div className="w-8 h-8 rounded-lg bg-primary/15 flex items-center justify-center shrink-0">
-                <Tag className="w-4 h-4 text-primary" />
-              </div>
-              <div>
-                <p className="text-sm font-semibold">
-                  Step 2 — Set your price to{" "}
-                  {analysis.optimalPrice != null ? `$${analysis.optimalPrice.toFixed(2)}` : "the recommended price"}
-                </p>
-                <p className="text-xs text-muted-foreground mt-0.5">
-                  Your listing updates immediately. You can undo this at any time.
-                </p>
-              </div>
+
+            <div className="max-h-64 overflow-y-auto rounded-lg border divide-y">
+              {productsLoading ? (
+                <div className="flex items-center justify-center py-8 text-sm text-muted-foreground">
+                  <Loader2 className="w-4 h-4 mr-2 animate-spin" />
+                  Loading products…
+                </div>
+              ) : !shopifyProducts?.length ? (
+                <div className="py-8 text-center text-sm text-muted-foreground">
+                  No products found
+                </div>
+              ) : (
+                shopifyProducts.map((product) =>
+                  product.variants.map((variant) => {
+                    const isSelected = selectedVariantId === variant.id;
+                    const label = product.variants.length > 1
+                      ? `${product.title} — ${variant.title}`
+                      : product.title;
+                    return (
+                      <div
+                        key={variant.id}
+                        onClick={() => {
+                          setSelectedVariantId(variant.id);
+                          setSelectedProductTitle(label);
+                        }}
+                        className={`flex items-center gap-3 px-3 py-2.5 cursor-pointer transition-colors ${
+                          isSelected ? "bg-primary/10" : "hover:bg-muted/50"
+                        }`}
+                        data-testid={`shopify-product-${variant.id}`}
+                      >
+                        {product.image && (
+                          <img src={product.image} alt="" className="w-8 h-8 rounded object-cover shrink-0" />
+                        )}
+                        <div className="flex-1 min-w-0">
+                          <p className="text-sm font-medium truncate">{label}</p>
+                          {variant.sku && (
+                            <p className="text-[10px] text-muted-foreground">SKU: {variant.sku}</p>
+                          )}
+                        </div>
+                        <div className="text-right shrink-0">
+                          <p className="text-sm font-mono font-semibold">${variant.price}</p>
+                          <p className="text-[10px] text-chart-2 font-medium">→ ${analysis.optimalPrice?.toFixed(2)}</p>
+                        </div>
+                        {isSelected && <CheckCircle2 className="w-4 h-4 text-primary shrink-0" />}
+                      </div>
+                    );
+                  })
+                )
+              )}
             </div>
           </div>
+
           <DialogFooter className="gap-2">
             <Button variant="outline" onClick={() => setShowConfirmDialog(false)} data-testid="button-cancel-confirm">
-              Not yet
+              Cancel
             </Button>
             <Button
-              onClick={() => { setIsConfirmed(true); setShowConfirmDialog(false); }}
+              disabled={!selectedVariantId || updatePriceMutation.isPending}
+              onClick={() => updatePriceMutation.mutate()}
               data-testid="button-apply-confirm"
             >
-              Yes, apply it
+              {updatePriceMutation.isPending ? (
+                <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Updating…</>
+              ) : (
+                <><Tag className="w-4 h-4 mr-2" />Update to ${analysis.optimalPrice?.toFixed(2)}</>
+              )}
             </Button>
           </DialogFooter>
         </DialogContent>

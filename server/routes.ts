@@ -4,6 +4,18 @@ import { storage } from "./storage";
 import { openai, replicAI } from "./openai";
 import type { CompetitorData, CustomerPersona, DemandSignal, PriceSimulationPoint } from "@shared/schema";
 import multer from "multer";
+import { testShopifyConnection, listShopifyProducts, updateShopifyVariantPrice } from "./shopify";
+import { z } from "zod";
+
+const shopifyConnectSchema = z.object({
+  storeName: z.string().min(1, "Store name is required"),
+  accessToken: z.string().min(1, "Access token is required"),
+});
+
+const shopifyUpdatePriceSchema = z.object({
+  variantId: z.number({ coerce: true }).positive("Invalid variant ID"),
+  price: z.number({ coerce: true }).positive("Price must be positive"),
+});
 
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 50 * 1024 * 1024 } });
 
@@ -101,6 +113,99 @@ export async function registerRoutes(
     check();
 
     req.on("close", () => {});
+  });
+
+  app.get("/api/shopify/status", async (_req, res) => {
+    try {
+      const settings = await storage.getShopifySettings();
+      if (!settings) return res.json({ connected: false });
+      res.json({ connected: true, storeName: settings.storeName, shopDomain: settings.shopDomain });
+    } catch (error) {
+      console.error("Error checking Shopify status:", error);
+      res.status(500).json({ message: "Failed to check Shopify status" });
+    }
+  });
+
+  app.post("/api/shopify/connect", async (req, res) => {
+    try {
+      const parsed = shopifyConnectSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
+      }
+      const { storeName, accessToken } = parsed.data;
+
+      const cleanName = storeName.trim().replace(/\.myshopify\.com$/, "").replace(/^https?:\/\//, "");
+      const shopDomain = `${cleanName}.myshopify.com`;
+
+      const test = await testShopifyConnection(shopDomain, accessToken.trim());
+      if (!test.success) {
+        return res.status(400).json({ message: test.error });
+      }
+
+      const settings = await storage.saveShopifySettings({
+        storeName: test.shopName || cleanName,
+        accessToken: accessToken.trim(),
+        shopDomain,
+      });
+
+      res.json({ connected: true, storeName: settings.storeName, shopDomain: settings.shopDomain });
+    } catch (error) {
+      console.error("Error connecting Shopify:", error);
+      res.status(500).json({ message: "Failed to connect to Shopify" });
+    }
+  });
+
+  app.delete("/api/shopify/disconnect", async (_req, res) => {
+    try {
+      await storage.deleteShopifySettings();
+      res.json({ connected: false });
+    } catch (error) {
+      console.error("Error disconnecting Shopify:", error);
+      res.status(500).json({ message: "Failed to disconnect Shopify" });
+    }
+  });
+
+  app.get("/api/shopify/products", async (req, res) => {
+    try {
+      const settings = await storage.getShopifySettings();
+      if (!settings) return res.status(400).json({ message: "Shopify not connected" });
+
+      const search = req.query.search as string | undefined;
+      const products = await listShopifyProducts(settings.shopDomain, settings.accessToken, search);
+      res.json(products);
+    } catch (error) {
+      console.error("Error fetching Shopify products:", error);
+      res.status(500).json({ message: "Failed to fetch products" });
+    }
+  });
+
+  app.post("/api/shopify/update-price", async (req, res) => {
+    try {
+      const settings = await storage.getShopifySettings();
+      if (!settings) return res.status(400).json({ message: "Shopify not connected" });
+
+      const parsed = shopifyUpdatePriceSchema.safeParse(req.body);
+      if (!parsed.success) {
+        return res.status(400).json({ message: parsed.error.errors[0]?.message || "Invalid input" });
+      }
+      const { variantId, price } = parsed.data;
+
+      const result = await updateShopifyVariantPrice(
+        settings.shopDomain,
+        settings.accessToken,
+        variantId,
+        price.toFixed(2)
+      );
+
+      if (!result.success) {
+        return res.status(400).json({ message: result.error });
+      }
+
+      res.json({ success: true });
+    } catch (error) {
+      console.error("Error updating Shopify price:", error);
+      res.status(500).json({ message: "Failed to update price on Shopify" });
+    }
   });
 
   return httpServer;

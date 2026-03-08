@@ -1,0 +1,156 @@
+import { useState } from "react";
+import { useQuery, useMutation } from "@tanstack/react-query";
+import { Card, CardContent } from "@/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { queryClient, apiRequest } from "@/lib/queryClient";
+import { useToast } from "@/hooks/use-toast";
+import { Store, Link2, Unlink, Loader2, CheckCircle2, ExternalLink } from "lucide-react";
+import { SiShopify } from "react-icons/si";
+
+export function ShopifyConnect() {
+  const [storeName, setStoreName] = useState("");
+  const [accessToken, setAccessToken] = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const { toast } = useToast();
+
+  const { data: status, isLoading } = useQuery<{ connected: boolean; storeName?: string; shopDomain?: string }>({
+    queryKey: ["/api/shopify/status"],
+  });
+
+  const connectMutation = useMutation({
+    mutationFn: async () => {
+      const res = await apiRequest("POST", "/api/shopify/connect", { storeName, accessToken });
+      return res.json();
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/shopify/status"] });
+      setShowForm(false);
+      setStoreName("");
+      setAccessToken("");
+      toast({ title: "Shopify connected", description: "Your store is now linked to PriceWise AI." });
+    },
+    onError: (err: any) => {
+      toast({ title: "Connection failed", description: err.message, variant: "destructive" });
+    },
+  });
+
+  const disconnectMutation = useMutation({
+    mutationFn: async () => {
+      await apiRequest("DELETE", "/api/shopify/disconnect");
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["/api/shopify/status"] });
+      toast({ title: "Shopify disconnected" });
+    },
+  });
+
+  if (isLoading) return null;
+
+  if (status?.connected) {
+    return (
+      <Card className="border-chart-2/20 bg-chart-2/5">
+        <CardContent className="py-3 px-4">
+          <div className="flex items-center gap-2">
+            <SiShopify className="w-4 h-4 text-[#96BF48] shrink-0" />
+            <div className="flex-1 min-w-0">
+              <p className="text-xs font-semibold text-foreground truncate" data-testid="text-shopify-store">
+                {status.storeName}
+              </p>
+              <p className="text-[10px] text-muted-foreground">Shopify connected</p>
+            </div>
+            <Button
+              size="sm"
+              variant="ghost"
+              className="h-7 px-2 text-xs text-muted-foreground hover:text-destructive"
+              onClick={() => disconnectMutation.mutate()}
+              disabled={disconnectMutation.isPending}
+              data-testid="button-shopify-disconnect"
+            >
+              <Unlink className="w-3 h-3 mr-1" />
+              Disconnect
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  if (showForm) {
+    return (
+      <Card>
+        <CardContent className="py-4 px-4 space-y-3">
+          <div className="flex items-center gap-2 mb-1">
+            <SiShopify className="w-4 h-4 text-[#96BF48]" />
+            <p className="text-sm font-semibold">Connect Shopify</p>
+          </div>
+          <div>
+            <label className="text-xs text-muted-foreground mb-1 block">Store name</label>
+            <Input
+              placeholder="your-store"
+              value={storeName}
+              onChange={(e) => setStoreName(e.target.value)}
+              className="text-sm"
+              data-testid="input-shopify-store"
+            />
+            <p className="text-[10px] text-muted-foreground mt-1">Just the name, e.g. "my-shop" (not the full URL)</p>
+          </div>
+          <div>
+            <label className="text-xs text-muted-foreground mb-1 block">Admin API access token</label>
+            <Input
+              type="password"
+              placeholder="shpat_..."
+              value={accessToken}
+              onChange={(e) => setAccessToken(e.target.value)}
+              className="text-sm font-mono"
+              data-testid="input-shopify-token"
+            />
+            <a
+              href="https://help.shopify.com/en/manual/apps/app-types/custom-apps"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1 text-[10px] text-primary mt-1 hover:underline"
+            >
+              How to create a custom app token
+              <ExternalLink className="w-2.5 h-2.5" />
+            </a>
+          </div>
+          <div className="flex gap-2">
+            <Button
+              className="flex-1"
+              size="sm"
+              disabled={!storeName.trim() || !accessToken.trim() || connectMutation.isPending}
+              onClick={() => connectMutation.mutate()}
+              data-testid="button-shopify-connect"
+            >
+              {connectMutation.isPending ? (
+                <><Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />Connecting…</>
+              ) : (
+                <><Link2 className="w-3.5 h-3.5 mr-1.5" />Connect</>
+              )}
+            </Button>
+            <Button variant="outline" size="sm" onClick={() => setShowForm(false)} data-testid="button-shopify-cancel">
+              Cancel
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <Card className="border-dashed hover:border-primary/30 transition-colors cursor-pointer" onClick={() => setShowForm(true)}>
+      <CardContent className="py-3 px-4">
+        <div className="flex items-center gap-2.5" data-testid="button-shopify-start-connect">
+          <div className="w-8 h-8 rounded-lg bg-[#96BF48]/10 flex items-center justify-center shrink-0">
+            <SiShopify className="w-4 h-4 text-[#96BF48]" />
+          </div>
+          <div>
+            <p className="text-sm font-semibold">Link your Shopify store</p>
+            <p className="text-[10px] text-muted-foreground">Auto-update prices from recommendations</p>
+          </div>
+        </div>
+      </CardContent>
+    </Card>
+  );
+}

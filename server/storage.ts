@@ -1,4 +1,4 @@
-import { type Analysis, type InsertAnalysis, analyses } from "@shared/schema";
+import { type Analysis, type InsertAnalysis, analyses, type ShopifySettings, type InsertShopifySettings, shopifySettings } from "@shared/schema";
 import { db } from "./db";
 import { eq, desc } from "drizzle-orm";
 
@@ -8,6 +8,9 @@ export interface IStorage {
   getAllAnalyses(): Promise<Analysis[]>;
   updateAnalysis(id: number, data: Partial<InsertAnalysis>): Promise<Analysis | undefined>;
   deleteAnalysis(id: number): Promise<void>;
+  getShopifySettings(): Promise<ShopifySettings | undefined>;
+  saveShopifySettings(data: InsertShopifySettings): Promise<ShopifySettings>;
+  deleteShopifySettings(): Promise<void>;
 }
 
 export class DatabaseStorage implements IStorage {
@@ -32,6 +35,21 @@ export class DatabaseStorage implements IStorage {
 
   async deleteAnalysis(id: number): Promise<void> {
     await db.delete(analyses).where(eq(analyses.id, id));
+  }
+
+  async getShopifySettings(): Promise<ShopifySettings | undefined> {
+    const [settings] = await db.select().from(shopifySettings).orderBy(desc(shopifySettings.createdAt)).limit(1);
+    return settings;
+  }
+
+  async saveShopifySettings(data: InsertShopifySettings): Promise<ShopifySettings> {
+    await db.delete(shopifySettings);
+    const [settings] = await db.insert(shopifySettings).values(data).returning();
+    return settings;
+  }
+
+  async deleteShopifySettings(): Promise<void> {
+    await db.delete(shopifySettings);
   }
 }
 

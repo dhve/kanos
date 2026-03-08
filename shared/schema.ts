@@ -27,13 +27,28 @@ export const analyses = pgTable("analyses", {
   createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
 });
 
+export const shopifySettings = pgTable("shopify_settings", {
+  id: serial("id").primaryKey(),
+  storeName: text("store_name").notNull(),
+  accessToken: text("access_token").notNull(),
+  shopDomain: text("shop_domain").notNull(),
+  createdAt: timestamp("created_at").default(sql`CURRENT_TIMESTAMP`).notNull(),
+});
+
 export const insertAnalysisSchema = createInsertSchema(analyses).omit({
+  id: true,
+  createdAt: true,
+});
+
+export const insertShopifySettingsSchema = createInsertSchema(shopifySettings).omit({
   id: true,
   createdAt: true,
 });
 
 export type InsertAnalysis = z.infer<typeof insertAnalysisSchema>;
 export type Analysis = typeof analyses.$inferSelect;
+export type ShopifySettings = typeof shopifySettings.$inferSelect;
+export type InsertShopifySettings = z.infer<typeof insertShopifySettingsSchema>;
 
 export interface CompetitorData {
   name: string;
@@ -67,4 +82,19 @@ export interface CustomerPersona {
   typicalBudget: string;
   whereTheyShop: string;
   priceSensitivity: "low" | "medium" | "high";
+}
+
+export interface ShopifyProduct {
+  id: number;
+  title: string;
+  handle: string;
+  image?: string;
+  variants: ShopifyVariant[];
+}
+
+export interface ShopifyVariant {
+  id: number;
+  title: string;
+  price: string;
+  sku?: string;
 }

@@ -4,6 +4,7 @@ import { AnalysisForm } from "@/components/analysis-form";
 import { AnalysisReport } from "@/components/analysis-report";
 import { AnalysisHistory } from "@/components/analysis-history";
 import { AnalysisProgress } from "@/components/analysis-progress";
+import { ShopifyConnect } from "@/components/shopify-connect";
 import type { Analysis } from "@shared/schema";
 import { TrendingUp, Search, BarChart3, Lightbulb, AlertTriangle } from "lucide-react";
 
@@ -58,6 +59,7 @@ export default function Home() {
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
           <div className="lg:col-span-4 space-y-5">
             <AnalysisForm onAnalysisCreated={handleAnalysisCreated} />
+            <ShopifyConnect />
             <AnalysisHistory
               analyses={analyses || []}
               activeId={activeAnalysisId}
