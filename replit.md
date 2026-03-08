@@ -64,9 +64,16 @@ shared/
 - DATABASE_URL: PostgreSQL connection
 - SESSION_SECRET: Session management
 - AI Integrations: Replit-managed OpenAI-compatible endpoint (gpt-5.2)
+- SHOPIFY_API_KEY: Shopify app API key (for OAuth login flow)
+- SHOPIFY_API_SECRET: Shopify app API secret (for OAuth login flow)
+
+## Shopify Integration
+- **OAuth flow** (preferred): User enters store name → clicks "Log in to Shopify" → redirects to Shopify OAuth → approves scopes → callback saves token. Requires SHOPIFY_API_KEY and SHOPIFY_API_SECRET.
+- **Manual token flow** (fallback): User enters store name + access token from a Shopify custom app. Always available.
+- OAuth callback URL: `https://{your-domain}/api/shopify/callback` — must be added to your Shopify app's allowed redirect URLs
+- Required Shopify API scopes: `read_products`, `write_products`
 
 ## Notes
 - `apiRequest(method, url, data)` — note parameter order
 - Do NOT use `temperature` with gpt-5+ models
-- Shopify uses Admin REST API; users create a custom app in their Shopify admin to get an access token
 - Schema changes require `npm run db:push`

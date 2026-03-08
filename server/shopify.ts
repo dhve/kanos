@@ -1,4 +1,55 @@
 import type { ShopifyProduct, ShopifyVariant } from "@shared/schema";
+import crypto from "crypto";
+
+const SHOPIFY_SCOPES = "read_products,write_products";
+
+export function getShopifyApiKey(): string | undefined {
+  return process.env.SHOPIFY_API_KEY;
+}
+
+export function getShopifyApiSecret(): string | undefined {
+  return process.env.SHOPIFY_API_SECRET;
+}
+
+export function isOAuthConfigured(): boolean {
+  return !!(getShopifyApiKey() && getShopifyApiSecret());
+}
+
+export function buildOAuthUrl(shopDomain: string, redirectUri: string, state: string): string {
+  const apiKey = getShopifyApiKey();
+  return `https://${shopDomain}/admin/oauth/authorize?client_id=${apiKey}&scope=${SHOPIFY_SCOPES}&redirect_uri=${encodeURIComponent(redirectUri)}&state=${state}`;
+}
+
+export function generateNonce(): string {
+  return crypto.randomBytes(16).toString("hex");
+}
+
+export async function exchangeCodeForToken(
+  shopDomain: string,
+  code: string
+): Promise<{ success: boolean; accessToken?: string; error?: string }> {
+  try {
+    const res = await fetch(`https://${shopDomain}/admin/oauth/access_token`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        client_id: getShopifyApiKey(),
+        client_secret: getShopifyApiSecret(),
+        code,
+      }),
+    });
+
+    if (!res.ok) {
+      const text = await res.text();
+      return { success: false, error: `Token exchange failed (${res.status}): ${text.slice(0, 200)}` };
+    }
+
+    const data = await res.json();
+    return { success: true, accessToken: data.access_token };
+  } catch (err: any) {
+    return { success: false, error: err.message || "Token exchange failed" };
+  }
+}
 
 export async function testShopifyConnection(shopDomain: string, accessToken: string): Promise<{ success: boolean; shopName?: string; error?: string }> {
   try {

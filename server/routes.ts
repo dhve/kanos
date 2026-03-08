@@ -4,7 +4,7 @@ import { storage } from "./storage";
 import { openai, replicAI } from "./openai";
 import type { CompetitorData, CustomerPersona, DemandSignal, PriceSimulationPoint } from "@shared/schema";
 import multer from "multer";
-import { testShopifyConnection, listShopifyProducts, updateShopifyVariantPrice } from "./shopify";
+import { testShopifyConnection, listShopifyProducts, updateShopifyVariantPrice, isOAuthConfigured, buildOAuthUrl, generateNonce, exchangeCodeForToken } from "./shopify";
 import { z } from "zod";
 
 const shopifyConnectSchema = z.object({
@@ -118,11 +118,71 @@ export async function registerRoutes(
   app.get("/api/shopify/status", async (_req, res) => {
     try {
       const settings = await storage.getShopifySettings();
-      if (!settings) return res.json({ connected: false });
-      res.json({ connected: true, storeName: settings.storeName, shopDomain: settings.shopDomain });
+      if (!settings) return res.json({ connected: false, oauthAvailable: isOAuthConfigured() });
+      res.json({ connected: true, storeName: settings.storeName, shopDomain: settings.shopDomain, oauthAvailable: isOAuthConfigured() });
     } catch (error) {
       console.error("Error checking Shopify status:", error);
       res.status(500).json({ message: "Failed to check Shopify status" });
+    }
+  });
+
+  const oauthNonces = new Map<string, { shop: string; expires: number }>();
+
+  app.get("/api/shopify/auth", (req, res) => {
+    if (!isOAuthConfigured()) {
+      return res.status(400).json({ message: "Shopify OAuth is not configured. Set SHOPIFY_API_KEY and SHOPIFY_API_SECRET." });
+    }
+
+    const shop = (req.query.shop as string || "").trim().replace(/\.myshopify\.com$/, "").replace(/^https?:\/\//, "");
+    if (!shop) return res.status(400).json({ message: "Store name is required" });
+
+    const shopDomain = `${shop}.myshopify.com`;
+    const nonce = generateNonce();
+    oauthNonces.set(nonce, { shop: shopDomain, expires: Date.now() + 10 * 60 * 1000 });
+
+    const protocol = req.headers["x-forwarded-proto"] || "https";
+    const host = req.headers["x-forwarded-host"] || req.headers.host;
+    const redirectUri = `${protocol}://${host}/api/shopify/callback`;
+
+    const authUrl = buildOAuthUrl(shopDomain, redirectUri, nonce);
+    res.redirect(authUrl);
+  });
+
+  app.get("/api/shopify/callback", async (req, res) => {
+    try {
+      const { code, shop, state } = req.query as { code?: string; shop?: string; state?: string };
+
+      if (!code || !shop || !state) {
+        return res.redirect("/?shopify_error=missing_params");
+      }
+
+      const nonceData = oauthNonces.get(state);
+      if (!nonceData || nonceData.expires < Date.now()) {
+        oauthNonces.delete(state || "");
+        return res.redirect("/?shopify_error=invalid_state");
+      }
+      oauthNonces.delete(state);
+
+      const shopDomain = typeof shop === "string" ? shop : "";
+      const result = await exchangeCodeForToken(shopDomain, code);
+      if (!result.success || !result.accessToken) {
+        console.error("Shopify token exchange failed:", result.error);
+        return res.redirect("/?shopify_error=token_failed");
+      }
+
+      const test = await testShopifyConnection(shopDomain, result.accessToken);
+      const storeName = test.shopName || shopDomain.replace(".myshopify.com", "");
+
+      await storage.saveShopifySettings({
+        storeName,
+        accessToken: result.accessToken,
+        shopDomain,
+      });
+
+      res.redirect("/?shopify_connected=true");
+    } catch (error) {
+      console.error("Shopify OAuth callback error:", error);
+      res.redirect("/?shopify_error=callback_failed");
     }
   });
 
