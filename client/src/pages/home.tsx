@@ -43,8 +43,8 @@ export default function Home() {
                 <TrendingUp className="w-4 h-4 text-primary-foreground" />
               </div>
               <div className="flex items-baseline gap-2">
-                <span className="text-base font-bold tracking-tight" data-testid="text-app-title">PriceWise AI</span>
-                <span className="text-xs text-muted-foreground hidden sm:inline">Pricing Consultant</span>
+                <span className="text-base font-bold tracking-tight" data-testid="text-app-title">Kanos</span>
+                <span className="text-xs text-muted-foreground hidden sm:inline">AI Pricing Consultant</span>
               </div>
             </div>
             <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground bg-muted px-3 py-1.5 rounded-full">

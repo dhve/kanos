@@ -1,4 +1,4 @@
-# PriceWise AI - AI-Powered Pricing Consultant
+# Kanos - AI Pricing Consultant
 
 ## Overview
 An AI-powered pricing optimization tool for small businesses. Users paste a product URL or name, optionally upload internal business data, and receive a comprehensive pricing recommendation report within minutes. Includes Shopify integration for direct price updates.
