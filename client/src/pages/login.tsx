@@ -9,7 +9,7 @@ export default function Login() {
           <img
             src={logoPath}
             alt="Kanos"
-            className="h-16 mx-auto mb-6"
+            className="h-24 mx-auto mb-6"
             data-testid="img-login-logo"
           />
           <h1 className="text-2xl font-bold tracking-tight mb-2" data-testid="text-login-title">
