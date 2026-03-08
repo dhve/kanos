@@ -34,12 +34,25 @@ export async function registerRoutes(
 
   app.get("/api/auth/google", passport.authenticate("google", { scope: ["profile", "email"] }));
 
-  app.get("/api/auth/google/callback",
-    passport.authenticate("google", { failureRedirect: "/login" }),
-    (_req, res) => {
-      res.redirect("/");
-    }
-  );
+  app.get("/api/auth/google/callback", (req, res, next) => {
+    passport.authenticate("google", (err: any, user: any) => {
+      if (err) {
+        console.error("Google OAuth error:", err);
+        return res.redirect("/");
+      }
+      if (!user) {
+        console.error("Google OAuth: no user returned");
+        return res.redirect("/");
+      }
+      req.logIn(user, (loginErr) => {
+        if (loginErr) {
+          console.error("Session login error:", loginErr);
+          return res.redirect("/");
+        }
+        return res.redirect("/");
+      });
+    })(req, res, next);
+  });
 
   app.get("/api/auth/me", (req, res) => {
     if (req.isAuthenticated()) {
