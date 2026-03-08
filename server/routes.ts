@@ -554,7 +554,7 @@ FINAL REMINDER: If the product input is ambiguous (like 'steak' or 'coffee'), st
       profitImpact: result.profitImpact,
       marketPosition: result.marketPosition,
       summary: result.summary,
-      keyInsight: enrichedKeyInsight,
+      keyInsight: result.keyInsight,
       recommendedAction: result.recommendedAction,
       competitors: result.competitors as CompetitorData[],
       localCompetitors: result.localCompetitors as LocalCompetitor[] || null,
