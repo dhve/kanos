@@ -218,16 +218,53 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
             </CardTitle>
           </CardHeader>
           <CardContent>
-            <div className="h-52" data-testid="chart-competitors">
+            <div style={{ height: Math.max(220, (analysis.competitors?.length || 0) * 56) }} data-testid="chart-competitors">
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart
                   data={analysis.competitors}
                   margin={{ top: 5, right: 20, left: 0, bottom: 5 }}
                   layout="vertical"
+                  barSize={18}
                 >
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" horizontal={false} />
                   <XAxis type="number" tickFormatter={(v) => `$${v}`} fontSize={12} stroke="hsl(var(--muted-foreground))" />
-                  <YAxis type="category" dataKey="name" fontSize={12} stroke="hsl(var(--muted-foreground))" width={100} />
+                  <YAxis
+                    type="category"
+                    dataKey="name"
+                    fontSize={11}
+                    stroke="hsl(var(--muted-foreground))"
+                    width={180}
+                    interval={0}
+                    tick={({ x, y, payload }: { x: number; y: number; payload: { value: string } }) => {
+                      const name = payload.value;
+                      const maxChars = 28;
+                      const lines: string[] = [];
+                      if (name.length <= maxChars) {
+                        lines.push(name);
+                      } else {
+                        const words = name.split(" ");
+                        let current = "";
+                        for (const word of words) {
+                          if ((current + " " + word).trim().length > maxChars && current) {
+                            lines.push(current);
+                            current = word;
+                          } else {
+                            current = (current + " " + word).trim();
+                          }
+                        }
+                        if (current) lines.push(current);
+                      }
+                      return (
+                        <text x={x - 4} y={y} textAnchor="end" fontSize={11} fill="hsl(var(--muted-foreground))">
+                          {lines.map((line, i) => (
+                            <tspan key={i} x={x - 4} dy={i === 0 ? -((lines.length - 1) * 6) : 13}>
+                              {line}
+                            </tspan>
+                          ))}
+                        </text>
+                      );
+                    }}
+                  />
                   <Tooltip
                     contentStyle={{
                       backgroundColor: "hsl(var(--card))",
