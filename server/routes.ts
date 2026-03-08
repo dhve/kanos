@@ -157,17 +157,17 @@ Be realistic and data-driven. If the input is a URL, analyze what the product li
 
   try {
     await storage.updateAnalysis(analysisId, { status: "analyzing_market" });
-    
+
     const response = await openai.chat.completions.create({
-      model: "auto",
+      model: "MiniMaxAI/MiniMax-M2.5",
       messages: [{ role: "user", content: competitorPrompt }],
-      response_format: { type: "json_object" },
     });
 
     const content = response.choices[0]?.message?.content;
     if (!content) throw new Error("No response from AI");
 
-    const result = JSON.parse(content);
+    const cleaned = content.replace(/```json\s*/g, "").replace(/```\s*/g, "").trim();
+    const result = JSON.parse(cleaned);
 
     await storage.updateAnalysis(analysisId, {
       status: "completed",
@@ -238,7 +238,7 @@ async function extractInternalData(files: Express.Multer.File[]): Promise<string
 
   try {
     const extractResponse = await openai.chat.completions.create({
-      model: "auto",
+      model: "MiniMaxAI/MiniMax-M2.5",
       messages: [{
         role: "user",
         content: `Extract and summarize all business-relevant data from these files. Focus on: pricing data, sales volumes, revenue, costs, margins, marketing positioning, target demographics, and any other business intelligence.\n\n${summaries.join("\n\n---\n\n")}`,
