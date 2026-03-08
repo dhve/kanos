@@ -85,11 +85,12 @@ passport.deserializeUser(async (id: number, done) => {
 });
 
 if (process.env.GOOGLE_OAUTH_CLIENT_ID && process.env.GOOGLE_OAUTH_CLIENT_SECRET) {
-  const callbackURL = process.env.NODE_ENV === "production"
-    ? "https://www.kanos.ai/api/auth/google/callback"
-    : process.env.REPLIT_DEV_DOMAIN
+  const isDevMode = process.env.NODE_ENV === "development";
+  const callbackURL = isDevMode
+    ? (process.env.REPLIT_DEV_DOMAIN
       ? `https://${process.env.REPLIT_DEV_DOMAIN}/api/auth/google/callback`
-      : "http://localhost:5000/api/auth/google/callback";
+      : "http://localhost:5000/api/auth/google/callback")
+    : "https://www.kanos.ai/api/auth/google/callback";
 
   passport.use(
     new GoogleStrategy(
