@@ -1,67 +1,19 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useQuery, useMutation } from "@tanstack/react-query";
 import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Unlink, Loader2, ExternalLink, ChevronRight } from "lucide-react";
+import { Unlink, Loader2 } from "lucide-react";
 import { SiShopify } from "react-icons/si";
 
-const STEPS = [
-  {
-    label: "Enter your store name — we'll link you straight there",
-    detail: (store: string) => (
-      <p className="text-[11px] text-muted-foreground leading-snug">
-        {store
-          ? <>The link below goes directly to your store's app development page at <span className="font-semibold text-foreground">{store}.myshopify.com</span>. Click it.</>
-          : <>Enter your store name above, then click the link to go directly to the right page.</>}
-      </p>
-    ),
-  },
-  {
-    label: 'Click "Create an app" and name it "Kanos"',
-    detail: () => (
-      <p className="text-[11px] text-muted-foreground leading-snug">
-        You should see a button that says{" "}
-        <span className="font-semibold text-foreground">Create an app</span>.
-        Click it and give it any name (e.g. "Kanos"). Then click <span className="font-semibold text-foreground">Create app</span>.
-      </p>
-    ),
-  },
-  {
-    label: "Set permissions",
-    detail: () => (
-      <p className="text-[11px] text-muted-foreground leading-snug">
-        Inside your new app, click{" "}
-        <span className="font-semibold text-foreground">Configure Admin API scopes</span>.
-        Turn on{" "}
-        <span className="font-semibold text-foreground">read_products</span> and{" "}
-        <span className="font-semibold text-foreground">write_products</span>, then click{" "}
-        <span className="font-semibold text-foreground">Save</span>.
-      </p>
-    ),
-  },
-  {
-    label: "Install and copy your token",
-    detail: () => (
-      <p className="text-[11px] text-muted-foreground leading-snug">
-        Click the <span className="font-semibold text-foreground">API credentials</span> tab,
-        then <span className="font-semibold text-foreground">Install app</span>.
-        Copy the <span className="font-semibold text-foreground">Admin API access token</span>{" "}
-        (starts with <code className="font-mono">shpat_</code>).
-        Paste it below.
-      </p>
-    ),
-  },
-];
-
 export function ShopifyConnect() {
-  const [showForm, setShowForm] = useState(false);
-  const [step, setStep] = useState(0);
   const [storeName, setStoreName] = useState("");
-  const [accessToken, setAccessToken] = useState("");
+  const [showForm, setShowForm] = useState(false);
+  const [connecting, setConnecting] = useState(false);
   const { toast } = useToast();
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const { data: status, isLoading } = useQuery<{
     connected: boolean;
@@ -78,22 +30,8 @@ export function ShopifyConnect() {
       toast({ title: "Shopify connected!", description: "Your store is linked." });
       window.history.replaceState({}, "", "/");
     }
+    return () => { if (pollRef.current) clearInterval(pollRef.current); };
   }, []);
-
-  const connectMutation = useMutation({
-    mutationFn: async () => {
-      const res = await apiRequest("POST", "/api/shopify/connect", { storeName, accessToken });
-      return res.json();
-    },
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/shopify/status"] });
-      reset();
-      toast({ title: "Shopify connected!", description: "Your store is linked. You can now push prices directly." });
-    },
-    onError: (err: any) => {
-      toast({ title: "Connection failed", description: err.message || "Check your store name and token.", variant: "destructive" });
-    },
-  });
 
   const disconnectMutation = useMutation({
     mutationFn: () => apiRequest("DELETE", "/api/shopify/disconnect"),
@@ -105,9 +43,45 @@ export function ShopifyConnect() {
 
   const reset = () => {
     setShowForm(false);
-    setStep(0);
     setStoreName("");
-    setAccessToken("");
+    setConnecting(false);
+    if (pollRef.current) clearInterval(pollRef.current);
+  };
+
+  const handleConnect = async () => {
+    const clean = storeName.trim()
+      .replace(/^https?:\/\//, "")
+      .replace(/\.myshopify\.com.*$/, "")
+      .replace(/\/$/, "");
+    if (!clean) return;
+
+    setConnecting(true);
+    try {
+      const res = await fetch(`/api/shopify/auth?shop=${encodeURIComponent(clean)}`);
+      const data = await res.json();
+      if (data.authUrl) {
+        window.open(data.authUrl, "_blank", "noopener,noreferrer");
+        pollRef.current = setInterval(async () => {
+          try {
+            const s = await fetch("/api/shopify/status");
+            const d = await s.json();
+            if (d.connected) {
+              if (pollRef.current) clearInterval(pollRef.current);
+              queryClient.invalidateQueries({ queryKey: ["/api/shopify/status"] });
+              reset();
+              toast({ title: "Shopify connected!", description: "Your store is linked. You can now push prices directly." });
+            }
+          } catch {}
+        }, 2000);
+        setTimeout(() => { if (pollRef.current) clearInterval(pollRef.current); setConnecting(false); }, 5 * 60 * 1000);
+      } else {
+        toast({ title: "Couldn't connect", description: data.message || "Something went wrong. Try again.", variant: "destructive" });
+        setConnecting(false);
+      }
+    } catch {
+      toast({ title: "Couldn't connect", description: "Check your connection and try again.", variant: "destructive" });
+      setConnecting(false);
+    }
   };
 
   if (isLoading) return null;
@@ -162,95 +136,65 @@ export function ShopifyConnect() {
     );
   }
 
-  const cleanStore = storeName.trim().replace(/\.myshopify\.com$/, "").replace(/^https?:\/\//, "");
+  if (connecting) {
+    return (
+      <Card>
+        <CardContent className="py-6 px-4">
+          <div className="text-center space-y-3">
+            <Loader2 className="w-8 h-8 animate-spin text-[#96BF48] mx-auto" />
+            <div>
+              <p className="text-sm font-semibold">Waiting for Shopify…</p>
+              <p className="text-xs text-muted-foreground mt-1">
+                A new tab opened. Click <span className="font-semibold">"Install"</span> on Shopify,
+                then come back here.
+              </p>
+              <p className="text-[10px] text-muted-foreground mt-2">
+                This page will update on its own.
+              </p>
+            </div>
+            <button
+              type="button"
+              className="text-xs text-muted-foreground hover:text-foreground transition-colors"
+              onClick={reset}
+              data-testid="button-shopify-cancel"
+            >
+              Cancel
+            </button>
+          </div>
+        </CardContent>
+      </Card>
+    );
+  }
 
   return (
     <Card>
-      <CardContent className="py-4 px-4 space-y-4">
+      <CardContent className="py-4 px-4 space-y-3">
         <div className="flex items-center gap-2">
           <SiShopify className="w-4 h-4 text-[#96BF48]" />
           <p className="text-sm font-bold">Connect your Shopify store</p>
         </div>
-
-        <div className="space-y-3">
-          {STEPS.map((s, i) => {
-            const isActive = step === i;
-            const isDone = step > i;
-            const isPending = step < i;
-            return (
-              <div key={i} className={`rounded-lg border p-3 space-y-1.5 transition-colors ${isActive ? "border-primary/40 bg-primary/5" : isDone ? "border-[#96BF48]/30 bg-[#96BF48]/5" : "border-transparent bg-muted/40 opacity-50"}`}>
-                <div className="flex items-center gap-2">
-                  <div className={`w-5 h-5 rounded-full flex items-center justify-center shrink-0 text-[11px] font-bold ${isDone ? "bg-[#96BF48] text-white" : isActive ? "bg-primary text-primary-foreground" : "bg-muted-foreground/30 text-muted-foreground"}`}>
-                    {isDone ? "✓" : i + 1}
-                  </div>
-                  <p className={`text-xs font-semibold ${isPending ? "text-muted-foreground" : "text-foreground"}`}>{s.label}</p>
-                </div>
-                {isActive && (
-                  <div className="pl-7 space-y-2">
-                    {s.detail(storeName)}
-                    {i === 0 && (
-                      <div className="space-y-1.5">
-                        <Input
-                          placeholder="my-store"
-                          value={storeName}
-                          onChange={(e) => setStoreName(e.target.value)}
-                          className="text-sm h-8"
-                          data-testid="input-shopify-store"
-                          autoFocus
-                        />
-                        <p className="text-[10px] text-muted-foreground">Enter your store name first — we'll build the link for you.</p>
-                        <a
-                          href={cleanStore ? `https://${cleanStore}.myshopify.com/admin/settings/apps/development` : "#"}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className={`inline-flex items-center gap-1 text-[11px] text-primary font-medium hover:underline ${!cleanStore ? "pointer-events-none opacity-40" : ""}`}
-                        >
-                          Take me there <ExternalLink className="w-3 h-3" />
-                        </a>
-                      </div>
-                    )}
-                    {i < STEPS.length - 1 ? (
-                      <Button
-                        size="sm"
-                        className="bg-primary text-primary-foreground w-full font-semibold"
-                        disabled={i === 0 && !cleanStore}
-                        onClick={() => setStep(i + 1)}
-                        data-testid={`button-step-${i + 1}-next`}
-                      >
-                        Done <ChevronRight className="w-3.5 h-3.5 ml-1" />
-                      </Button>
-                    ) : (
-                      <div className="space-y-2 pt-1">
-                        <Input
-                          type="password"
-                          placeholder="shpat_xxxxxxxxxxxxxxxxxxxx"
-                          value={accessToken}
-                          onChange={(e) => setAccessToken(e.target.value)}
-                          className="text-sm font-mono h-9"
-                          autoFocus
-                          data-testid="input-shopify-token"
-                        />
-                        <Button
-                          className="w-full bg-[#96BF48] hover:bg-[#7ea33d] text-white font-semibold"
-                          disabled={!cleanStore || !accessToken.trim() || connectMutation.isPending}
-                          onClick={() => connectMutation.mutate()}
-                          data-testid="button-shopify-connect"
-                        >
-                          {connectMutation.isPending ? (
-                            <><Loader2 className="w-4 h-4 mr-2 animate-spin" />Connecting…</>
-                          ) : (
-                            <>Connect store</>
-                          )}
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            );
-          })}
+        <div>
+          <Input
+            placeholder="your-store-name"
+            value={storeName}
+            onChange={(e) => setStoreName(e.target.value)}
+            className="text-sm h-9"
+            data-testid="input-shopify-store"
+            autoFocus
+            onKeyDown={(e) => { if (e.key === "Enter" && storeName.trim()) handleConnect(); }}
+          />
+          <p className="text-[10px] text-muted-foreground mt-1">
+            The name from <span className="font-medium">your-store</span>.myshopify.com
+          </p>
         </div>
-
+        <Button
+          className="w-full bg-[#96BF48] hover:bg-[#7ea33d] text-white font-semibold"
+          disabled={!storeName.trim()}
+          onClick={handleConnect}
+          data-testid="button-shopify-connect"
+        >
+          Connect to Shopify
+        </Button>
         <button
           type="button"
           className="text-xs text-muted-foreground hover:text-foreground transition-colors w-full text-center"
