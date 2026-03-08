@@ -5,15 +5,37 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
-import { Unlink, Loader2, ExternalLink, LogIn, Link2 } from "lucide-react";
+import { Unlink, Loader2, ExternalLink, LogIn, Link2, Copy, Check } from "lucide-react";
 import { SiShopify } from "react-icons/si";
+
+function CopyField({ label, value }: { label: string; value: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = () => {
+    navigator.clipboard.writeText(value);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 2000);
+  };
+  return (
+    <div className="space-y-0.5">
+      <p className="text-[10px] font-medium text-muted-foreground uppercase tracking-wide">{label}</p>
+      <div className="flex items-center gap-1.5 bg-muted rounded px-2 py-1.5">
+        <code className="text-[10px] flex-1 break-all text-foreground">{value}</code>
+        <button onClick={copy} className="shrink-0 text-muted-foreground hover:text-foreground transition-colors">
+          {copied ? <Check className="w-3 h-3 text-green-500" /> : <Copy className="w-3 h-3" />}
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function ShopifyConnect() {
   const [storeName, setStoreName] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [showSetup, setShowSetup] = useState(false);
   const [accessToken, setAccessToken] = useState("");
   const [showManual, setShowManual] = useState(false);
   const { toast } = useToast();
+  const origin = window.location.origin;
 
   const { data: status, isLoading } = useQuery<{
     connected: boolean;
@@ -140,6 +162,33 @@ export function ShopifyConnect() {
             <SiShopify className="w-4 h-4 text-[#96BF48]" />
             <p className="text-sm font-semibold">Connect your Shopify store</p>
           </div>
+
+          {status?.oauthAvailable && (
+            <div className="rounded-lg border bg-amber-50 dark:bg-amber-950/20 border-amber-200 dark:border-amber-800 p-2.5 space-y-2">
+              <button
+                type="button"
+                className="flex items-center justify-between w-full text-left"
+                onClick={() => setShowSetup(s => !s)}
+              >
+                <span className="text-xs font-semibold text-amber-800 dark:text-amber-300">
+                  First time? Configure your Shopify app
+                </span>
+                <span className="text-[10px] text-amber-600 dark:text-amber-400">{showSetup ? "hide" : "show"}</span>
+              </button>
+              {showSetup && (
+                <div className="space-y-2 pt-1 border-t border-amber-200 dark:border-amber-700">
+                  <p className="text-[10px] text-amber-700 dark:text-amber-400">
+                    In your <a href="https://partners.shopify.com" target="_blank" rel="noopener noreferrer" className="underline font-medium">Shopify Partners app</a> settings, paste these exact values:
+                  </p>
+                  <CopyField label="App URL" value={origin} />
+                  <CopyField label="Allowed redirect URL" value={`${origin}/api/shopify/callback`} />
+                  <p className="text-[10px] text-amber-700 dark:text-amber-400">
+                    Then come back here and connect your store.
+                  </p>
+                </div>
+              )}
+            </div>
+          )}
 
           <div>
             <Input
