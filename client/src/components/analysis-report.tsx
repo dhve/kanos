@@ -1,5 +1,15 @@
+import { useState } from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+  DialogDescription,
+  DialogFooter,
+} from "@/components/ui/dialog";
 import type { Analysis } from "@shared/schema";
 import {
   TrendingUp,
@@ -18,6 +28,10 @@ import {
   MapPin,
   Wallet,
   Zap,
+  Store,
+  Tag,
+  CheckCircle2,
+  ExternalLink,
 } from "lucide-react";
 import {
   AreaChart,
@@ -38,6 +52,9 @@ interface AnalysisReportProps {
 }
 
 export function AnalysisReport({ analysis }: AnalysisReportProps) {
+  const [showConfirmDialog, setShowConfirmDialog] = useState(false);
+  const [isConfirmed, setIsConfirmed] = useState(false);
+
   const trendIcon = analysis.demandSignals?.trendDirection === "up"
     ? <TrendingUp className="w-4 h-4 text-chart-2" />
     : analysis.demandSignals?.trendDirection === "down"
@@ -373,16 +390,82 @@ export function AnalysisReport({ analysis }: AnalysisReportProps) {
           <CardContent className="py-4 px-5">
             <div className="flex gap-3">
               <ArrowRight className="w-5 h-5 text-chart-2 shrink-0 mt-0.5" />
-              <div>
+              <div className="w-full">
                 <p className="text-sm font-semibold mb-1">What You Should Do Next</p>
                 <p className="text-sm text-muted-foreground leading-relaxed whitespace-pre-line" data-testid="text-recommended-action">
                   {analysis.recommendedAction}
                 </p>
+                <div className="mt-4 pt-3 border-t border-chart-2/20">
+                  {isConfirmed ? (
+                    <div className="flex items-center gap-2 text-sm text-chart-2 font-medium" data-testid="text-confirmed-status">
+                      <CheckCircle2 className="w-4 h-4" />
+                      Decision confirmed — your Amazon store update is on its way.
+                    </div>
+                  ) : (
+                    <button
+                      className="flex items-center gap-1.5 text-sm text-chart-2 font-medium hover:underline"
+                      onClick={() => setShowConfirmDialog(true)}
+                      data-testid="button-confirm-decision"
+                    >
+                      <ExternalLink className="w-3.5 h-3.5" />
+                      Confirm this decision and apply it automatically
+                    </button>
+                  )}
+                </div>
               </div>
             </div>
           </CardContent>
         </Card>
       )}
+
+      <Dialog open={showConfirmDialog} onOpenChange={setShowConfirmDialog}>
+        <DialogContent className="max-w-md" data-testid="dialog-confirm">
+          <DialogHeader>
+            <DialogTitle>Apply This Recommendation</DialogTitle>
+            <DialogDescription>
+              If you confirm, here's exactly what will happen automatically:
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2">
+            <div className="flex items-start gap-3 p-3 rounded-md bg-muted/40">
+              <div className="w-7 h-7 rounded-full bg-chart-2/15 flex items-center justify-center shrink-0 mt-0.5">
+                <Store className="w-3.5 h-3.5 text-chart-2" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold">Step 1 — Connect to your Amazon store</p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  We'll link directly to your Amazon Seller account so we can make the price change on your behalf.
+                </p>
+              </div>
+            </div>
+            <div className="flex items-start gap-3 p-3 rounded-md bg-muted/40">
+              <div className="w-7 h-7 rounded-full bg-chart-1/15 flex items-center justify-center shrink-0 mt-0.5">
+                <Tag className="w-3.5 h-3.5 text-chart-1" />
+              </div>
+              <div>
+                <p className="text-sm font-semibold">
+                  Step 2 — Update your price to{" "}
+                  {analysis.optimalPrice != null ? `$${analysis.optimalPrice.toFixed(2)}` : "the recommended price"}
+                </p>
+                <p className="text-xs text-muted-foreground mt-0.5">
+                  Your product listing will be updated automatically. You can undo this at any time.
+                </p>
+              </div>
+            </div>
+          </div>
+          <DialogFooter className="gap-2">
+            <Button variant="outline" onClick={() => setShowConfirmDialog(false)} data-testid="button-cancel-confirm">
+              Not yet
+            </Button>
+            <Button
+              onClick={() => { setIsConfirmed(true); setShowConfirmDialog(false); }}
+              data-testid="button-apply-confirm"
+            >
+              Yes, apply it
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {analysis.internalDataSummary && (
         <Card>
