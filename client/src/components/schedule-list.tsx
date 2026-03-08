@@ -1,14 +1,10 @@
 import { useQuery, useMutation } from "@tanstack/react-query";
-import { Card, CardContent } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { queryClient, apiRequest } from "@/lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 import { Clock, Pause, Play, Trash2, Radio } from "lucide-react";
+import { SidebarGroup, SidebarGroupContent, SidebarGroupLabel, SidebarSeparator } from "@/components/ui/sidebar";
 import type { ScheduledAnalysis } from "@shared/schema";
-
-function formatFrequency(f: string) {
-  return f.charAt(0).toUpperCase() + f.slice(1);
-}
 
 function formatNextRun(date: string | Date) {
   const d = new Date(date);
@@ -16,8 +12,8 @@ function formatNextRun(date: string | Date) {
   const diff = d.getTime() - now.getTime();
   const hours = Math.floor(diff / (1000 * 60 * 60));
   const days = Math.floor(hours / 24);
-  if (diff < 0) return "Running soon…";
-  if (hours < 1) return "Less than an hour";
+  if (diff < 0) return "Running soon";
+  if (hours < 1) return "< 1 hour";
   if (hours < 24) return `In ${hours}h`;
   return `In ${days}d`;
 }
@@ -31,9 +27,7 @@ export function ScheduleList() {
   const toggleMutation = useMutation({
     mutationFn: ({ id, enabled }: { id: number; enabled: boolean }) =>
       apiRequest("PATCH", `/api/schedules/${id}`, { enabled }),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["/api/schedules"] });
-    },
+    onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["/api/schedules"] }); },
   });
 
   const deleteMutation = useMutation({
@@ -44,71 +38,68 @@ export function ScheduleList() {
     },
   });
 
-  const activeSchedules = schedules?.filter(s => s.enabled) || [];
-  const pausedSchedules = schedules?.filter(s => !s.enabled) || [];
-  const allSchedules = [...activeSchedules, ...pausedSchedules];
-
+  const allSchedules = schedules || [];
   if (isLoading || !allSchedules.length) return null;
 
+  const active = allSchedules.filter(s => s.enabled);
+  const paused = allSchedules.filter(s => !s.enabled);
+  const sorted = [...active, ...paused];
+
   return (
-    <Card>
-      <div className="px-5 pt-4 pb-1">
-        <div className="flex items-center gap-2">
-          <Radio className="w-3.5 h-3.5 text-chart-2" />
-          <p className="text-xs font-semibold uppercase tracking-widest text-muted-foreground">Active Monitors</p>
-        </div>
-      </div>
-      <CardContent className="pt-2 pb-4 px-5 space-y-2">
-        {allSchedules.map((schedule) => (
-          <div
-            key={schedule.id}
-            className={`flex items-center gap-3 rounded-lg border p-3 transition-colors ${
-              schedule.enabled ? "bg-chart-2/5 border-chart-2/20" : "bg-muted/30 border-border opacity-60"
-            }`}
-            data-testid={`schedule-item-${schedule.id}`}
-          >
-            <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 ${
-              schedule.enabled ? "bg-chart-2/15" : "bg-muted"
-            }`}>
-              <Clock className={`w-3.5 h-3.5 ${schedule.enabled ? "text-chart-2" : "text-muted-foreground"}`} />
+    <>
+      <SidebarSeparator className="group-data-[collapsible=icon]:hidden mx-3" />
+      <SidebarGroup className="group-data-[collapsible=icon]:hidden px-0 py-0">
+        <SidebarGroupLabel className="px-4 py-2 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-widest text-muted-foreground">
+          <Radio className="w-3 h-3 text-chart-2" />
+          Monitors
+        </SidebarGroupLabel>
+        <SidebarGroupContent className="px-2 pb-2 space-y-0.5">
+          {sorted.map((schedule) => (
+            <div
+              key={schedule.id}
+              className={`group flex items-center gap-2 px-2 py-2 rounded-lg transition-colors ${
+                schedule.enabled ? "hover:bg-sidebar-accent/60" : "opacity-50 hover:bg-sidebar-accent/60"
+              }`}
+              data-testid={`schedule-item-${schedule.id}`}
+            >
+              <div className={`w-1.5 h-1.5 rounded-full shrink-0 ${schedule.enabled ? "bg-chart-2" : "bg-muted-foreground"}`} />
+              <div className="flex-1 min-w-0">
+                <p className="text-xs font-medium truncate" data-testid={`text-schedule-product-${schedule.id}`}>
+                  {schedule.productInput}
+                </p>
+                <p className="text-[10px] text-muted-foreground leading-none mt-0.5">
+                  {schedule.frequency.charAt(0).toUpperCase() + schedule.frequency.slice(1)}
+                  {schedule.enabled && schedule.nextRunAt ? ` · ${formatNextRun(schedule.nextRunAt)}` : " · Paused"}
+                </p>
+              </div>
+              <div className="flex gap-0.5 shrink-0 invisible group-hover:visible">
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-6 w-6"
+                  onClick={() => toggleMutation.mutate({ id: schedule.id, enabled: !schedule.enabled })}
+                  disabled={toggleMutation.isPending}
+                  data-testid={`button-toggle-schedule-${schedule.id}`}
+                >
+                  {schedule.enabled
+                    ? <Pause className="w-3 h-3 text-muted-foreground" />
+                    : <Play className="w-3 h-3 text-chart-2" />}
+                </Button>
+                <Button
+                  size="icon"
+                  variant="ghost"
+                  className="h-6 w-6"
+                  onClick={() => deleteMutation.mutate(schedule.id)}
+                  disabled={deleteMutation.isPending}
+                  data-testid={`button-delete-schedule-${schedule.id}`}
+                >
+                  <Trash2 className="w-3 h-3 text-muted-foreground" />
+                </Button>
+              </div>
             </div>
-            <div className="flex-1 min-w-0">
-              <p className="text-xs font-semibold truncate" data-testid={`text-schedule-product-${schedule.id}`}>
-                {schedule.productInput}
-              </p>
-              <p className="text-[10px] text-muted-foreground">
-                {formatFrequency(schedule.frequency)}
-                {schedule.enabled && schedule.nextRunAt && ` · Next: ${formatNextRun(schedule.nextRunAt)}`}
-                {!schedule.enabled && " · Paused"}
-              </p>
-            </div>
-            <div className="flex gap-1 shrink-0">
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7"
-                onClick={() => toggleMutation.mutate({ id: schedule.id, enabled: !schedule.enabled })}
-                disabled={toggleMutation.isPending}
-                data-testid={`button-toggle-schedule-${schedule.id}`}
-              >
-                {schedule.enabled
-                  ? <Pause className="w-3 h-3 text-muted-foreground" />
-                  : <Play className="w-3 h-3 text-chart-2" />}
-              </Button>
-              <Button
-                size="icon"
-                variant="ghost"
-                className="h-7 w-7 text-muted-foreground hover:text-destructive"
-                onClick={() => deleteMutation.mutate(schedule.id)}
-                disabled={deleteMutation.isPending}
-                data-testid={`button-delete-schedule-${schedule.id}`}
-              >
-                <Trash2 className="w-3 h-3" />
-              </Button>
-            </div>
-          </div>
-        ))}
-      </CardContent>
-    </Card>
+          ))}
+        </SidebarGroupContent>
+      </SidebarGroup>
+    </>
   );
 }
